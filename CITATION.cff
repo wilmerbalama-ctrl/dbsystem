@@ -7,10 +7,10 @@ date-released: "2026-07-07"
 repository-code: "https://github.com/<tu-usuario>/dbsystem"
 license: MIT
 authors:
-  - family-names: "Completar apellido"
-    given-names: "Completar nombre"
-    affiliation: "Completar universidad / institucion"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
+  - family-names: "BERRU ALAMA"
+    given-names: "WILMER"
+    affiliation: "UNIVERSIDAD SEÑOR DE SIPAN"
+    # orcid: "https://orcid.org/0000-0001-8206-7847"
 keywords:
   - deteccion de anomalias
   - optimizacion de consultas SQL
