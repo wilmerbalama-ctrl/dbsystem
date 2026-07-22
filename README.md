@@ -5,8 +5,7 @@ bases de datos SQL Server, MySQL y PostgreSQL: detección de anomalías en store
 optimización de consultas con benchmark real, y evaluación científica del modelo mediante
 métricas de clasificación (Accuracy, Precision, Recall, F1-Score).
 
-Este repositorio acompaña el trabajo de tesis/artículo científico: *[completar con el título
-del artículo y la referencia bibliográfica una vez publicado]*.
+Este repositorio acompaña el trabajo de tesis/artículo científico: Sistema inteligente basado en Inteligencia Artificial para la detección de anomalías y optimización de consultas en bases de datos SQL.
 
 ## Módulos implementados
 
