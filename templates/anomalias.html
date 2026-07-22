@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+{% block title %}Detección de Anomalías{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  /* ── Layout dos columnas ── */
+  .sp-panel { height: calc(100vh - 220px); overflow-y: auto; }
+
+  /* ── Lista SP ── */
+  .sp-item {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--card-border);
+    cursor: pointer;
+    transition: background 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .sp-item:hover  { background: rgba(0,198,167,0.05); }
+  .sp-item.active { background: rgba(0,198,167,0.1); border-left-color: var(--brand-primary); }
+  .sp-item .sp-name { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-primary); font-weight: 600; }
+  .sp-item .sp-meta { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+  /* ── Código SQL ── */
+  #codeBlock {
+    background: #0d1117 !important;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 16px;
+    max-height: 340px;
+    overflow-y: auto;
+    border: 1px solid var(--card-border);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ── Botón analizar ── */
+  #btnAnalizar {
+    background: linear-gradient(135deg, var(--brand-primary), var(--brand-dark));
+    border: none; color: #0d1117; font-weight: 700;
+    border-radius: 8px; padding: 10px 24px;
+    transition: opacity 0.2s;
+  }
+  #btnAnalizar:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Nivel de riesgo ── */
+  .riesgo-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 16px; border-radius: 20px; font-weight: 700;
+    font-size: 0.8rem; letter-spacing: 0.05em;
+  }
+  .riesgo-ALTO      { background: rgba(248,81,73,0.15);  color: #f85149; border: 1px solid rgba(248,81,73,0.3); }
+  .riesgo-MEDIO     { background: rgba(255,167,53,0.15); color: #ffa735; border: 1px solid rgba(255,167,53,0.3); }
+  .riesgo-BAJO      { background: rgba(255,214,0,0.15);  color: #ffd700; border: 1px solid rgba(255,214,0,0.3); }
+  .riesgo-SIN\ RIESGO { background: rgba(0,198,167,0.15); color: var(--brand-primary); border: 1px solid rgba(0,198,167,0.3); }
+
+  /* ── Tarjetas de anomalía ── */
+  .anomalia-card {
+    border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 12px; border-left: 4px solid;
+  }
+  .tipo-SEGURIDAD       { background: rgba(248,81,73,0.08);  border-color: #f85149; }
+  .tipo-RENDIMIENTO     { background: rgba(255,167,53,0.08); border-color: #ffa735; }
+  .tipo-LOGICA          { background: rgba(139,92,246,0.08); border-color: #a78bfa; }
+  .tipo-BUENAS_PRACTICAS{ background: rgba(56,139,253,0.08); border-color: #58a6ff; }
+
+  .anomalia-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .anomalia-titulo { font-weight: 600; font-size: 0.9rem; color: var(--text-primary); }
+  .sev-badge {
+    font-size: 0.65rem; font-weight: 700; padding: 2px 8px;
+    border-radius: 10px; letter-spacing: 0.06em; flex-shrink: 0; margin-left: 8px;
+  }
+  .sev-ALTA  { background: rgba(248,81,73,0.2);  color: #f85149; }
+  .sev-MEDIA { background: rgba(255,167,53,0.2); color: #ffa735; }
+  .sev-BAJA  { background: rgba(255,214,0,0.2);  color: #ffd700; }
+
+  .anomalia-desc { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; }
+  .anomalia-code {
+    background: rgba(0,0,0,0.3); border-radius: 6px; padding: 6px 10px;
+    font-family: var(--font-mono); font-size: 0.75rem; color: #e6edf3;
+    margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .anomalia-rec  { font-size: 0.8rem; color: var(--brand-primary); }
+  .anomalia-rec i { margin-right: 4px; }
+
+  /* ── Gauge calidad ── */
+  .quality-gauge {
+    width: 90px; height: 90px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; font-family: var(--font-mono);
+    font-size: 1.4rem; font-weight: 700; flex-shrink: 0;
+  }
+
+  /* ── Spinner ── */
+  .ai-loading {
+    display: none; text-align: center; padding: 40px 20px;
+  }
+  .ai-spinner {
+    width: 48px; height: 48px;
+    border: 3px solid rgba(0,198,167,0.2);
+    border-top-color: var(--brand-primary);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Search SP ── */
+  #spSearch {
+    background: #0d1117 !important; border: 1px solid var(--card-border) !important;
+    color: var(--text-primary) !important; border-radius: 8px !important;
+    font-size: 0.82rem; padding: 8px 12px;
+  }
+  #spSearch:focus { border-color: var(--brand-primary) !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1><i class="fas fa-shield-virus mr-2" style="color:#ff6b35"></i>Detección de Anomalías</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item active">Anomalías</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+
+    {% if not active_connection %}
+    <div class="alert alert-warning">
+      <i class="fas fa-exclamation-triangle mr-2"></i>
+      No hay una conexión activa. <a href="{{ url_for('configuracion') }}" style="color:inherit;font-weight:600">Configura una conexión</a> para usar esta herramienta.
+    </div>
+    {% endif %}
+
+    {% if error_msg %}
+    <div class="alert alert-danger">
+      <i class="fas fa-times-circle mr-2"></i>
+      <strong>Error al conectar:</strong> {{ error_msg }}
+      <br><small>Verifica que el motor de BD esté activo y que el driver esté instalado (<code>pip install pymysql</code> / <code>psycopg2</code> / <code>pyodbc</code>).</small>
+    </div>
+    {% endif %}
+
+    {% if active_connection %}
+    <div class="row">
+
+      <!-- ══ COLUMNA IZQUIERDA: Lista SP ══ -->
+      <div class="col-md-3">
+        <div class="card" style="height:calc(100vh - 200px)">
+          <div class="card-header" style="padding:12px 14px">
+            <i class="fas fa-list mr-2" style="color:var(--brand-primary)"></i>
+            Stored Procedures
+            <span class="badge ml-1" style="background:rgba(0,198,167,0.15);color:var(--brand-primary);border-radius:10px;padding:2px 8px;font-size:0.7rem">
+              {{ stored_procedures|length }}
+            </span>
+          </div>
+          <div style="padding:10px 10px 6px">
+            <input type="text" id="spSearch" class="form-control" placeholder="🔍 Buscar SP..." oninput="filtrarSP(this.value)">
+          </div>
+          <div class="sp-panel" id="spList">
+            {% if stored_procedures %}
+              {% for sp in stored_procedures %}
+              <div class="sp-item" data-name="{{ sp.nombre }}" onclick="seleccionarSP('{{ sp.nombre }}', this)">
+                <div class="sp-name"><i class="fas fa-code mr-1" style="font-size:0.7rem;opacity:0.6"></i>{{ sp.nombre }}</div>
+                {% if sp.fecha_creacion %}
+                <div class="sp-meta">Creado: {{ sp.fecha_creacion }}</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="padding:30px 16px;text-align:center;color:var(--text-muted);font-size:0.82rem">
+                <i class="fas fa-database" style="font-size:2rem;opacity:0.2;display:block;margin-bottom:10px"></i>
+                No se encontraron stored procedures en <strong style="color:var(--text-primary)">{{ active_connection.base_datos }}</strong>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ COLUMNA DERECHA: Código + Análisis ══ -->
+      <div class="col-md-9">
+
+        <!-- Placeholder inicial -->
+        <div id="panelInicial" class="card">
+          <div class="card-body" style="padding:60px 20px;text-align:center;color:var(--text-muted)">
+            <i class="fas fa-hand-pointer" style="font-size:2.5rem;opacity:0.2;display:block;margin-bottom:16px"></i>
+            <h5 style="color:var(--text-primary)">Selecciona un Stored Procedure</h5>
+            <p style="font-size:0.875rem">Elige un SP de la lista para ver su código y analizarlo con IA.</p>
+          </div>
+        </div>
+
+        <!-- Panel de código y análisis -->
+        <div id="panelSP" style="display:none">
+
+          <!-- Header SP seleccionado -->
+          <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>
+                <i class="fas fa-code mr-2" style="color:var(--brand-primary)"></i>
+                <span id="spTitulo" style="font-family:var(--font-mono)">—</span>
+              </span>
+              <div class="d-flex" style="gap:8px">
+                <button id="btnAnalizar" onclick="analizarSP()" disabled>
+                  <i class="fas fa-robot mr-2"></i>Analizar con IA
+                </button>
+                <button id="btnExportarAnom" onclick="exportarPDF()" disabled style="background:rgba(0,198,167,0.15);border:1px solid rgba(0,198,167,0.3);color:var(--brand-primary);font-weight:600;border-radius:8px;padding:10px 18px">
+                  <i class="fas fa-file-pdf mr-2"></i>Exportar PDF
+                </button>
+              </div>
+            <div class="card-body p-0">
+              <!-- Spinner carga código -->
+              <div id="codeLoading" style="display:none;text-align:center;padding:30px">
+                <div class="ai-spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>
+                <small style="color:var(--text-muted)">Cargando código...</small>
+              </div>
+              <pre id="codeBlock"><code id="codeContent" class="language-sql"></code></pre>
+            </div>
+          </div>
+
+          <!-- Panel de análisis IA -->
+          <div id="panelAnalisis">
+
+            <!-- Spinner IA -->
+            <div class="ai-loading" id="aiLoading">
+              <div class="ai-spinner"></div>
+              <p style="color:var(--text-muted);font-size:0.875rem">Analizando con Inteligencia Artificial...</p>
+              <small style="color:var(--text-muted);font-size:0.75rem">Claude está revisando el código en busca de anomalías</small>
+            </div>
+
+            <!-- Resultado análisis -->
+            <div id="resultadoAnalisis" style="display:none">
+
+              <!-- Resumen + Score -->
+              <div class="card mb-3">
+                <div class="card-header">
+                  <i class="fas fa-brain mr-2" style="color:var(--brand-primary)"></i>Análisis de Inteligencia Artificial
+                </div>
+                <div class="card-body">
+                  <div class="d-flex align-items-start" style="gap:20px">
+                    <!-- Gauge -->
+                    <div>
+                      <div class="quality-gauge" id="gaugeCircle">
+                        <span id="gaugeScore">—</span>
+                        <small style="font-size:0.55rem;color:var(--text-muted);font-weight:400">calidad</small>
+                      </div>
+                    </div>
+                    <div style="flex:1">
+                      <div class="d-flex align-items-center mb-2" style="gap:10px">
+                        <span id="riesgoBadge" class="riesgo-badge">—</span>
+                      </div>
+                      <p id="resumenTexto" style="font-size:0.875rem;color:var(--text-muted);margin-bottom:0"></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Lista de anomalías -->
+              <div class="card mb-3" id="cardAnomalias">
+                <div class="card-header d-flex justify-content-between">
+                  <span><i class="fas fa-exclamation-triangle mr-2" style="color:#ff6b35"></i>Anomalías Detectadas</span>
+                  <span id="contadorAnomalias" class="badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border-radius:10px;padding:4px 10px"></span>
+                </div>
+                <div class="card-body" id="listaAnomalias"></div>
+              </div>
+
+              <!-- Conclusiones -->
+              <div class="card">
+                <div class="card-header">
+                  <i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones y Recomendaciones
+                </div>
+                <div class="card-body">
+                  <p id="conclusionesTexto" style="font-size:0.875rem;color:var(--text-muted);margin:0"></p>
+                </div>
+              </div>
+
+            </div><!-- /resultadoAnalisis -->
+          </div><!-- /panelAnalisis -->
+
+        </div><!-- /panelSP -->
+      </div><!-- /col -->
+    </div><!-- /row -->
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+<script>
+let spActual = null;
+let codigoActual = '';
+
+// ── Filtrar lista SP ──────────────────────────
+function filtrarSP(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('.sp-item').forEach(el => {
+    const nombre = el.dataset.name.toLowerCase();
+    el.style.display = nombre.includes(q) ? '' : 'none';
+  });
+}
+
+// ── Seleccionar SP ────────────────────────────
+async function seleccionarSP(nombre, el) {
+  // Marcar activo en lista
+  document.querySelectorAll('.sp-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+
+  spActual = nombre;
+  codigoActual = '';
+  document.getElementById('panelInicial').style.display = 'none';
+  document.getElementById('panelSP').style.display = '';
+  document.getElementById('spTitulo').textContent = nombre;
+  document.getElementById('btnAnalizar').disabled = true;
+  document.getElementById('resultadoAnalisis').style.display = 'none';
+  document.getElementById('aiLoading').style.display = 'none';
+
+  // Mostrar spinner carga
+  document.getElementById('codeLoading').style.display = 'block';
+  document.getElementById('codeBlock').style.display = 'none';
+
+  try {
+    const resp = await fetch('/anomalias/get_sp', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nombre})
+    });
+    const data = await resp.json();
+
+    if (data.error) throw new Error(data.error);
+
+    codigoActual = data.codigo;
+    const codeEl = document.getElementById('codeContent');
+    // Resetear highlight antes de aplicar el nuevo
+    codeEl.removeAttribute('data-highlighted');
+    codeEl.className = 'language-sql';
+    codeEl.textContent = codigoActual;
+    hljs.highlightElement(codeEl);
+
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display = 'block';
+    document.getElementById('btnAnalizar').disabled = false;
+    document.getElementById('btnExportarAnom').disabled = true;
+
+  } catch(e) {
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display = 'block';
+    document.getElementById('codeContent').textContent = '-- Error al cargar: ' + e.message;
+  }
+}
+
+// ── Analizar con IA ───────────────────────────
+async function analizarSP() {
+  if (!spActual || !codigoActual) return;
+
+  document.getElementById('btnAnalizar').disabled = true;
+  document.getElementById('resultadoAnalisis').style.display = 'none';
+  document.getElementById('aiLoading').style.display = 'block';
+
+  try {
+    const resp = await fetch('/anomalias/analizar', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nombre: spActual, codigo: codigoActual})
+    });
+    const data = await resp.json();
+
+    if (data.error) throw new Error(data.error);
+
+    renderAnalisis(data);
+
+  } catch(e) {
+    document.getElementById('aiLoading').style.display = 'none';
+    document.getElementById('resultadoAnalisis').style.display = 'block';
+    document.getElementById('listaAnomalias').innerHTML =
+      `<div class="alert alert-danger mb-0"><i class="fas fa-times-circle mr-2"></i>${e.message}</div>`;
+    document.getElementById('resumenTexto').textContent = '';
+    document.getElementById('conclusionesTexto').textContent = '';
+    document.getElementById('riesgoBadge').textContent = 'ERROR';
+    document.getElementById('gaugeScore').textContent = '—';
+  } finally {
+    document.getElementById('btnAnalizar').disabled = false;
+  }
+}
+
+// ── Renderizar resultado ──────────────────────
+function exportarPDF() {
+  if (!analisisActual || !spActual) return;
+  fetch('/exportar/anomalias', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ sp_name: spActual, analisis: analisisActual })
+  })
+  .then(r => r.json())
+  .then(data => {
+    const win = window.open('', '_blank');
+    win.document.write(data.html);
+    win.document.close();
+    setTimeout(() => win.print(), 800);
+  })
+  .catch(e => alert('Error al exportar: ' + e.message));
+}
+
+function renderAnalisis(data) {
+  document.getElementById('aiLoading').style.display = 'none';
+  document.getElementById('resultadoAnalisis').style.display = 'block';
+  analisisActual = data;
+  document.getElementById('btnExportarAnom').disabled = false;
+
+  // Score gauge
+  const score = data.puntuacion_calidad || 0;
+  const gaugeEl = document.getElementById('gaugeCircle');
+  const color = score >= 75 ? '#00c6a7' : score >= 50 ? '#ffa735' : '#f85149';
+  gaugeEl.style.background = `conic-gradient(${color} ${score * 3.6}deg, rgba(255,255,255,0.05) 0deg)`;
+  gaugeEl.style.border = `3px solid ${color}33`;
+  document.getElementById('gaugeScore').textContent = score;
+  document.getElementById('gaugeScore').style.color = color;
+
+  // Nivel de riesgo
+  const riesgo = data.nivel_riesgo || 'BAJO';
+  const riesgoEl = document.getElementById('riesgoBadge');
+  riesgoEl.className = 'riesgo-badge riesgo-' + riesgo;
+  const riesgoIcons = {'ALTO':'🔴','MEDIO':'🟠','BAJO':'🟡','SIN RIESGO':'🟢'};
+  riesgoEl.textContent = (riesgoIcons[riesgo] || '●') + ' Riesgo ' + riesgo;
+
+  // Resumen
+  document.getElementById('resumenTexto').textContent = data.resumen || '';
+  document.getElementById('conclusionesTexto').textContent = data.conclusiones || '';
+
+  // Anomalías
+  const anomalias = data.anomalias || [];
+  document.getElementById('contadorAnomalias').textContent = anomalias.length + ' encontrada' + (anomalias.length !== 1 ? 's' : '');
+
+  const tipoIcons = {
+    SEGURIDAD:        {icon:'fa-lock',         label:'Seguridad'},
+    RENDIMIENTO:      {icon:'fa-tachometer-alt',label:'Rendimiento'},
+    LOGICA:           {icon:'fa-project-diagram',label:'Lógica'},
+    BUENAS_PRACTICAS: {icon:'fa-check-circle',  label:'Buenas Prácticas'}
+  };
+
+  if (anomalias.length === 0) {
+    document.getElementById('listaAnomalias').innerHTML =
+      `<div style="text-align:center;padding:30px;color:var(--brand-primary)">
+         <i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i>
+         <strong>¡Sin anomalías detectadas!</strong>
+         <p style="font-size:0.82rem;color:var(--text-muted);margin-top:8px">El stored procedure no presenta problemas evidentes.</p>
+       </div>`;
+  } else {
+    const html = anomalias.map(a => {
+      const t = tipoIcons[a.tipo] || {icon:'fa-exclamation', label: a.tipo};
+      return `<div class="anomalia-card tipo-${a.tipo}">
+        <div class="anomalia-header">
+          <div class="anomalia-titulo">
+            <i class="fas ${t.icon} mr-2" style="font-size:0.85rem"></i>${a.titulo}
+          </div>
+          <div class="d-flex" style="gap:6px;flex-shrink:0">
+            <span style="font-size:0.65rem;background:rgba(255,255,255,0.05);color:var(--text-muted);padding:2px 8px;border-radius:10px">${t.label}</span>
+            <span class="sev-badge sev-${a.severidad}">${a.severidad}</span>
+          </div>
+        </div>
+        <p class="anomalia-desc">${a.descripcion}</p>
+        ${a.linea_aproximada ? `<div class="anomalia-code">📍 ${escHtml(a.linea_aproximada)}</div>` : ''}
+        <div class="anomalia-rec"><i class="fas fa-lightbulb"></i>${a.recomendacion}</div>
+      </div>`;
+    }).join('');
+    document.getElementById('listaAnomalias').innerHTML = html;
+  }
+}
+
+let analisisActual = null;
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Historial de Analisis{% endblock %}
+{% block extra_head %}
+<style>
+  .hist-card{border-radius:10px;padding:14px 18px;margin-bottom:10px;border:1px solid var(--card-border);background:var(--card-bg);display:flex;align-items:center;gap:16px;transition:border-color 0.15s}
+  .hist-card:hover{border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.05)}
+  .hist-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0}
+  .icon-anom{background:rgba(255,107,53,0.15);color:#ff6b35}
+  .icon-opt{background:rgba(139,92,246,0.15);color:#a78bfa}
+  .hist-sp{font-family:var(--font-mono);font-size:0.85rem;color:var(--text-primary);font-weight:600}
+  .hist-meta{font-size:0.75rem;color:var(--text-muted);margin-top:3px}
+  .hist-badge{font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:10px;flex-shrink:0}
+  .badge-anom{background:rgba(255,107,53,0.15);color:#ff6b35;border:1px solid rgba(255,107,53,0.3)}
+  .badge-opt{background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3)}
+  .stat-box{border-radius:12px;padding:16px 20px;text-align:center;border:1px solid var(--card-border);background:var(--card-bg)}
+  .stat-num{font-family:var(--font-mono);font-size:2rem;font-weight:700;line-height:1}
+  .stat-lbl{font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px}
+  #filtroTipo,#buscarSP{background:#0d1117 !important;border:1px solid var(--card-border) !important;color:var(--text-primary) !important;border-radius:8px !important;padding:7px 12px;font-size:0.82rem}
+  #filtroTipo:focus,#buscarSP:focus{border-color:#a78bfa !important;outline:none}
+</style>
+{% endblock %}
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6"><h1><i class="fas fa-history mr-2" style="color:#a78bfa"></i>Historial de Analisis</h1></div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item active">Historial</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+<section class="content"><div class="container-fluid">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for cat,msg in messages %}
+      <div class="alert alert-{{ cat }} alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ msg }}</div>
+    {% endfor %}{% endif %}
+  {% endwith %}
+  <div class="row mb-4">
+    <div class="col-md-4"><div class="stat-box"><div class="stat-num" style="color:#a78bfa">{{ total }}</div><div class="stat-lbl">Total de analisis</div></div></div>
+    <div class="col-md-4"><div class="stat-box"><div class="stat-num" style="color:#ff6b35">{{ anomalias_c }}</div><div class="stat-lbl">Detecciones de anomalias</div></div></div>
+    <div class="col-md-4"><div class="stat-box"><div class="stat-num" style="color:#a78bfa">{{ optim_c }}</div><div class="stat-lbl">Optimizaciones</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-list mr-2" style="color:#a78bfa"></i>Registros guardados</span>
+      <div class="d-flex" style="gap:8px;align-items:center">
+        <input type="text" id="buscarSP" placeholder="Buscar SP..." oninput="filtrar()" style="width:180px">
+        <select id="filtroTipo" onchange="filtrar()">
+          <option value="">Todos</option>
+          <option value="anomalias">Anomalias</option>
+          <option value="optimizacion">Optimizacion</option>
+        </select>
+        {% if items %}
+        <a href="{{ url_for('historial_exportar_excel') }}" class="btn btn-sm" style="background:rgba(0,198,167,0.1);color:var(--brand-primary);border:1px solid rgba(0,198,167,0.3);border-radius:6px"><i class="fas fa-file-excel mr-1"></i>Exportar a Excel</a>
+        <button onclick="confirmarLimpiarTodo()" class="btn btn-sm" style="background:rgba(248,81,73,0.1);color:#f85149;border:1px solid rgba(248,81,73,0.3);border-radius:6px"><i class="fas fa-trash mr-1"></i>Limpiar todo</button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-body">
+      {% if not items %}
+      <div style="text-align:center;padding:60px 20px;color:var(--text-muted)">
+        <i class="fas fa-history" style="font-size:3rem;opacity:0.15;display:block;margin-bottom:16px"></i>
+        <h5 style="color:var(--text-primary)">No hay analisis guardados</h5>
+        <p style="font-size:0.875rem">Los analisis se guardan automaticamente.</p>
+      </div>
+      {% else %}
+      {% for item in items %}
+      <div class="hist-card" data-tipo="{{ item.tipo }}" data-sp="{{ item.sp_name|lower }}">
+        <div class="hist-icon {{ 'icon-anom' if item.tipo == 'anomalias' else 'icon-opt' }}">
+          <i class="fas {{ 'fa-shield-virus' if item.tipo == 'anomalias' else 'fa-bolt' }}"></i>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="hist-sp">{{ item.sp_name }}</div>
+          <div class="hist-meta"><i class="fas fa-database mr-1"></i>{{ item.bd }} &nbsp;·&nbsp; <i class="fas fa-server mr-1"></i>{{ item.motor }} &nbsp;·&nbsp; <i class="fas fa-clock mr-1"></i>{{ item.fecha }}</div>
+          <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
+            {% if item.tipo == 'anomalias' %}
+              {% set nivel=item.datos.get('nivel_riesgo','') %}
+              {% set score=item.datos.get('puntuacion_calidad',0) %}
+              {% set cant=item.datos.get('anomalias',[])|length %}
+              <span style="font-size:0.72rem;color:var(--text-muted)">Riesgo: <strong style="color:{% if nivel=='ALTO' %}#f85149{% elif nivel=='MEDIO' %}#ffa735{% elif nivel=='BAJO' %}#ffd700{% else %}#00c6a7{% endif %}">{{ nivel }}</strong></span>
+              <span style="font-size:0.72rem;color:var(--text-muted)">Calidad: <strong style="color:var(--text-primary)">{{ score }}/100</strong></span>
+              <span style="font-size:0.72rem;color:var(--text-muted)">Anomalias: <strong style="color:#ff6b35">{{ cant }}</strong></span>
+            {% else %}
+              {% set sa=item.datos.get('puntuacion_actual',0) %}
+              {% set so=item.datos.get('puntuacion_optimizada',0) %}
+              {% set me=item.datos.get('mejora_estimada','') %}
+              {% set cant=item.datos.get('optimizaciones',[])|length %}
+              <span style="font-size:0.72rem;color:var(--text-muted)">Rendimiento: <strong style="color:#f85149">{{ sa }}</strong> → <strong style="color:#00c6a7">{{ so }}</strong></span>
+              <span style="font-size:0.72rem;color:var(--text-muted)">Mejora: <strong style="color:#a78bfa">{{ me }}</strong></span>
+              <span style="font-size:0.72rem;color:var(--text-muted)">Sugerencias: <strong style="color:#a78bfa">{{ cant }}</strong></span>
+            {% endif %}
+          </div>
+        </div>
+        <span class="hist-badge {{ 'badge-anom' if item.tipo == 'anomalias' else 'badge-opt' }}">{{ 'Anomalias' if item.tipo == 'anomalias' else 'Optimizacion' }}</span>
+        <div class="d-flex" style="gap:6px;flex-shrink:0">
+          <a href="{{ url_for('historial_detalle', item_id=item.id) }}" class="btn btn-sm" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);border-radius:6px"><i class="fas fa-eye"></i></a>
+          <button onclick="exportarHistorial({{ item.id }})" class="btn btn-sm" style="background:rgba(0,198,167,0.15);color:#00c6a7;border:1px solid rgba(0,198,167,0.3);border-radius:6px"><i class="fas fa-file-pdf"></i></button>
+          <button onclick="confirmarEliminar(this)" 
+  data-url="{{ url_for('historial_eliminar', item_id=item.id) }}"
+  data-nombre="{{ item.sp_name }}"
+  class="btn btn-sm" style="background:rgba(248,81,73,0.1);color:#f85149;border:1px solid rgba(248,81,73,0.3);border-radius:6px"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div></section>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function filtrar(){
+  const q=document.getElementById('buscarSP').value.toLowerCase();
+  const t=document.getElementById('filtroTipo').value;
+  document.querySelectorAll('.hist-card').forEach(el=>{
+    el.style.display=(el.dataset.sp.includes(q)&&(!t||el.dataset.tipo===t))?'':'none';
+  });
+}
+async function exportarHistorial(id){
+  try{
+    const r=await fetch('/historial/exportar/'+id);
+    const d=await r.json();
+    if(d.error)throw new Error(d.error);
+    const w=window.open('','_blank');
+    w.document.write(d.html);
+    w.document.close();
+    setTimeout(()=>w.print(),800);
+  }catch(e){alert('Error: '+e.message);}
+}
+
+let _eliminarUrl = '';
+
+function confirmarEliminar(btn) {
+  _eliminarUrl = btn.dataset.url;
+  const nombre = btn.dataset.nombre;
+  mostrarModal({
+    titulo: 'Eliminar registro',
+    mensaje: 'Eliminar el analisis de "' + nombre + '" del historial?',
+    tipo: 'danger',
+    btnTexto: 'Eliminar',
+    callback: ejecutarEliminar
+  });
+}
+
+function ejecutarEliminar() {
+  window.location.href = _eliminarUrl + '?_method=POST';
+}
+
+function confirmarLimpiarTodo() {
+  mostrarModal({
+    titulo: 'Limpiar historial',
+    mensaje: 'Se eliminaran TODOS los registros. Esta accion no se puede deshacer.',
+    tipo: 'danger',
+    btnTexto: 'Limpiar todo',
+    callback: function() {
+      window.location.href = "{{ url_for('historial_limpiar') }}?_method=POST";
+    }
+  });
+}
+</script>
+{% endblock %}

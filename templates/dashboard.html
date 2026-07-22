@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  .stat-card { border-radius:12px; padding:20px; border:1px solid var(--card-border); background:var(--card-bg); height:100%; }
+  .stat-icon { width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+  .stat-num  { font-family:var(--font-mono); font-size:2rem; font-weight:700; line-height:1; }
+  .stat-lbl  { font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
+  .stat-sub  { font-size:0.75rem; color:var(--text-muted); margin-top:6px; }
+
+  .rec-item { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--card-border); }
+  .rec-item:last-child { border-bottom:none; }
+  .rec-icon  { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0; }
+  .rec-sp    { font-family:var(--font-mono); font-size:0.82rem; color:var(--text-primary); font-weight:600; }
+  .rec-meta  { font-size:0.72rem; color:var(--text-muted); }
+
+  .bench-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .bench-label { font-family:var(--font-mono); font-size:0.75rem; color:var(--text-muted); width:160px; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bench-bar-wrap { flex:1; background:rgba(255,255,255,0.05); border-radius:20px; height:22px; overflow:hidden; position:relative; }
+  .bench-bar-orig { height:100%; border-radius:20px; background:rgba(248,81,73,0.5); position:absolute; top:0; left:0; transition:width 1s ease; }
+  .bench-bar-opt  { height:100%; border-radius:20px; background:rgba(0,198,167,0.5); position:absolute; top:0; left:0; transition:width 1s ease; }
+  .bench-vals { font-family:var(--font-mono); font-size:0.72rem; flex-shrink:0; }
+
+  .risk-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:600; margin:3px; }
+
+  canvas { max-height: 220px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1><i class="fas fa-tachometer-alt mr-2" style="color:var(--brand-primary)"></i>Dashboard</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item active">Inicio</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for cat,msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ msg }}</div>
+      {% endfor %}{% endif %}
+    {% endwith %}
+
+    <!-- ══ STATS PRINCIPALES ══ -->
+    <div class="row mb-4">
+      <div class="col-lg-3 col-6 mb-3">
+        <div class="stat-card d-flex align-items-center" style="gap:16px">
+          <div class="stat-icon" style="background:rgba(0,198,167,0.15);color:var(--brand-primary)"><i class="fas fa-database"></i></div>
+          <div>
+            <div class="stat-num" style="color:var(--brand-primary)">{{ connections|length }}</div>
+            <div class="stat-lbl">Conexiones</div>
+            <div class="stat-sub">
+              {% if active_connection %}<span style="color:var(--brand-primary)">● {{ active_connection.nombre }}</span>
+              {% else %}<span style="color:#ff6b35">○ Sin conexion</span>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-6 mb-3">
+        <div class="stat-card d-flex align-items-center" style="gap:16px">
+          <div class="stat-icon" style="background:rgba(139,92,246,0.15);color:#a78bfa"><i class="fas fa-history"></i></div>
+          <div>
+            <div class="stat-num" style="color:#a78bfa">{{ total_analisis }}</div>
+            <div class="stat-lbl">Total Analisis</div>
+            <div class="stat-sub">{{ total_anomalias }} anomalias · {{ total_optim }} optimizaciones</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-6 mb-3">
+        <div class="stat-card d-flex align-items-center" style="gap:16px">
+          <div class="stat-icon" style="background:rgba(255,107,53,0.15);color:#ff6b35"><i class="fas fa-shield-virus"></i></div>
+          <div>
+            <div class="stat-num" style="color:#ff6b35">{{ total_anom_det }}</div>
+            <div class="stat-lbl">Anomalias Detectadas</div>
+            <div class="stat-sub">En {{ total_anomalias }} procedimientos</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-6 mb-3">
+        <div class="stat-card d-flex align-items-center" style="gap:16px">
+          <div class="stat-icon" style="background:rgba(255,214,0,0.15);color:#ffd700"><i class="fas fa-bolt"></i></div>
+          <div>
+            <div class="stat-num" style="color:#ffd700">{{ total_optim }}</div>
+            <div class="stat-lbl">Optimizaciones</div>
+            <div class="stat-sub">{{ benchmarks|length }} con benchmark real</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ FILA 1: Graficas ══ -->
+    <div class="row mb-4">
+
+      <!-- Grafica: Distribucion de Riesgos -->
+      <div class="col-md-4 mb-3">
+        <div class="card h-100">
+          <div class="card-header"><i class="fas fa-chart-pie mr-2" style="color:#ff6b35"></i>Distribucion de Riesgos</div>
+          <div class="card-body d-flex flex-column align-items-center justify-content-center">
+            {% if total_anomalias > 0 %}
+            <canvas id="chartRiesgos"></canvas>
+            <div class="mt-3 d-flex flex-wrap justify-content-center">
+              <span class="risk-pill" style="background:rgba(248,81,73,0.15);color:#f85149">🔴 Alto: {{ riesgos.ALTO }}</span>
+              <span class="risk-pill" style="background:rgba(255,167,53,0.15);color:#ffa735">🟠 Medio: {{ riesgos.MEDIO }}</span>
+              <span class="risk-pill" style="background:rgba(255,214,0,0.15);color:#ffd700">🟡 Bajo: {{ riesgos.BAJO }}</span>
+              <span class="risk-pill" style="background:rgba(0,198,167,0.15);color:#00c6a7">🟢 Sin riesgo: {{ riesgos['SIN RIESGO'] }}</span>
+            </div>
+            {% else %}
+            <div style="text-align:center;color:var(--text-muted);padding:40px 0">
+              <i class="fas fa-chart-pie" style="font-size:2.5rem;opacity:0.15;display:block;margin-bottom:12px"></i>
+              <p style="font-size:0.82rem">Sin datos aun.<br>Analiza SPs para ver estadisticas.</p>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Grafica: Tipos de Anomalias -->
+      <div class="col-md-4 mb-3">
+        <div class="card h-100">
+          <div class="card-header"><i class="fas fa-chart-bar mr-2" style="color:#a78bfa"></i>Tipos de Anomalias</div>
+          <div class="card-body d-flex align-items-center justify-content-center">
+            {% if tipos_count %}
+            <canvas id="chartTipos"></canvas>
+            {% else %}
+            <div style="text-align:center;color:var(--text-muted);padding:40px 0">
+              <i class="fas fa-chart-bar" style="font-size:2.5rem;opacity:0.15;display:block;margin-bottom:12px"></i>
+              <p style="font-size:0.82rem">Sin datos aun.</p>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Top SPs con mas anomalias -->
+      <div class="col-md-4 mb-3">
+        <div class="card h-100">
+          <div class="card-header"><i class="fas fa-exclamation-triangle mr-2" style="color:#ffa735"></i>Top SPs con Anomalias</div>
+          <div class="card-body">
+            {% if top_sps %}
+            {% for sp, cant in top_sps %}
+            <div style="margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px">{{ sp }}</span>
+                <span style="font-family:var(--font-mono);font-size:0.75rem;color:#ff6b35;font-weight:700;flex-shrink:0;margin-left:8px">{{ cant }}</span>
+              </div>
+              <div style="background:rgba(255,255,255,0.05);border-radius:10px;height:6px;overflow:hidden">
+                <div style="height:100%;border-radius:10px;background:linear-gradient(90deg,#ff6b35,rgba(255,107,53,0.4));width:{{ [cant * 20, 100]|min }}%"></div>
+              </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div style="text-align:center;color:var(--text-muted);padding:30px 0">
+              <i class="fas fa-list" style="font-size:2rem;opacity:0.15;display:block;margin-bottom:10px"></i>
+              <p style="font-size:0.82rem">Sin datos aun.</p>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ FILA 2: Benchmark + Recientes + Conexion ══ -->
+    <div class="row">
+
+      <!-- Benchmarks reales -->
+      <div class="col-md-5 mb-3">
+        <div class="card h-100">
+          <div class="card-header"><i class="fas fa-stopwatch mr-2" style="color:#00c6a7"></i>Benchmarks Recientes (ms)</div>
+          <div class="card-body">
+            {% if benchmarks %}
+            {% for b in benchmarks %}
+            <div class="bench-row">
+              <div class="bench-label" title="{{ b.sp }}">{{ b.sp }}</div>
+              <div style="flex:1;position:relative;height:22px">
+                <div style="background:rgba(255,255,255,0.05);border-radius:20px;height:100%;overflow:hidden;position:relative">
+                  {% set max_val = [b.orig, b.opt]|max %}
+                  {% if max_val > 0 %}
+                  <div style="position:absolute;top:0;left:0;height:100%;border-radius:20px;background:rgba(248,81,73,0.5);width:{{ ((b.orig/max_val)*100)|round }}%;display:flex;align-items:center;padding-left:8px">
+                    <span style="font-size:0.65rem;color:#fff;font-family:var(--font-mono);font-weight:700">{{ b.orig }}ms</span>
+                  </div>
+                  {% endif %}
+                </div>
+                <div style="background:transparent;border-radius:20px;height:100%;overflow:hidden;position:relative;margin-top:4px">
+                  <div style="background:rgba(255,255,255,0.05);border-radius:20px;height:100%;overflow:hidden;position:relative">
+                    {% if max_val > 0 %}
+                    <div style="position:absolute;top:0;left:0;height:100%;border-radius:20px;background:rgba(0,198,167,0.5);width:{{ ((b.opt/max_val)*100)|round }}%;display:flex;align-items:center;padding-left:8px">
+                      <span style="font-size:0.65rem;color:#fff;font-family:var(--font-mono);font-weight:700">{{ b.opt }}ms</span>
+                    </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+              <div class="bench-vals" style="color:{{ '#00c6a7' if b.ganancia else '#f85149' }}">
+                {{ '+' if b.diff > 0 else '' }}{{ b.diff }}%
+              </div>
+            </div>
+            {% endfor %}
+            <div style="margin-top:8px;font-size:0.72rem;color:var(--text-muted);display:flex;gap:12px">
+              <span><span style="color:#f85149">■</span> Original</span>
+              <span><span style="color:#00c6a7">■</span> Optimizado</span>
+            </div>
+            {% else %}
+            <div style="text-align:center;color:var(--text-muted);padding:40px 0">
+              <i class="fas fa-stopwatch" style="font-size:2.5rem;opacity:0.15;display:block;margin-bottom:12px"></i>
+              <p style="font-size:0.82rem">Sin benchmarks ejecutados aun.</p>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Analisis recientes -->
+      <div class="col-md-4 mb-3">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-clock mr-2" style="color:#a78bfa"></i>Analisis Recientes</span>
+            <a href="/historial" style="font-size:0.75rem;color:#a78bfa">Ver todos</a>
+          </div>
+          <div class="card-body p-3">
+            {% if recientes %}
+            {% for item in recientes %}
+            <div class="rec-item">
+              <div class="rec-icon" style="background:{{ 'rgba(255,107,53,0.15)' if item.tipo=='anomalias' else 'rgba(139,92,246,0.15)' }};color:{{ '#ff6b35' if item.tipo=='anomalias' else '#a78bfa' }}">
+                <i class="fas {{ 'fa-shield-virus' if item.tipo=='anomalias' else 'fa-bolt' }}"></i>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div class="rec-sp">{{ item.sp_name[:28] }}{% if item.sp_name|length > 28 %}...{% endif %}</div>
+                <div class="rec-meta">{{ item.bd }} · {{ item.fecha }}</div>
+              </div>
+              <a href="{{ url_for('historial_detalle', item_id=item.id) }}" style="color:var(--text-muted);font-size:0.75rem">
+                <i class="fas fa-eye"></i>
+              </a>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div style="text-align:center;color:var(--text-muted);padding:30px 0">
+              <i class="fas fa-history" style="font-size:2rem;opacity:0.15;display:block;margin-bottom:10px"></i>
+              <p style="font-size:0.82rem">Sin analisis recientes.</p>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Conexion activa + Accesos rapidos -->
+      <div class="col-md-3 mb-3">
+        <div class="card mb-3">
+          <div class="card-header"><i class="fas fa-plug mr-2" style="color:var(--brand-primary)"></i>Conexion Activa</div>
+          <div class="card-body">
+            {% if active_connection %}
+            <div style="text-align:center;margin-bottom:12px">
+              <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--brand-primary),var(--brand-dark));display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:1.3rem;color:#0d1117">
+                <i class="fas fa-database"></i>
+              </div>
+              <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px">{{ active_connection.nombre }}</div>
+              <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--brand-primary)">{{ active_connection.motor }}</div>
+            </div>
+            <table style="width:100%;font-size:0.75rem;color:var(--text-muted)">
+              <tr><td>BD</td><td style="font-family:var(--font-mono);color:var(--text-primary);text-align:right">{{ active_connection.base_datos }}</td></tr>
+              <tr><td>Host</td><td style="font-family:var(--font-mono);color:var(--text-primary);text-align:right">{{ active_connection.host }}</td></tr>
+              <tr><td>Usuario</td><td style="font-family:var(--font-mono);color:var(--text-primary);text-align:right">{{ active_connection.usuario }}</td></tr>
+            </table>
+            {% else %}
+            <div style="text-align:center;padding:16px 0">
+              <i class="fas fa-unlink" style="font-size:2rem;color:#ff6b35;opacity:0.5;display:block;margin-bottom:10px"></i>
+              <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px">Sin conexion activa</p>
+              <a href="{{ url_for('configuracion') }}" class="btn btn-primary btn-sm btn-block"><i class="fas fa-plug mr-1"></i>Conectar</a>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><i class="fas fa-layer-group mr-2" style="color:var(--brand-primary)"></i>Accesos Rapidos</div>
+          <div class="card-body p-2">
+            <a href="{{ url_for('anomalias') }}" class="btn btn-block mb-2" style="background:rgba(255,107,53,0.1);color:#ff6b35;border:1px solid rgba(255,107,53,0.2);text-align:left;border-radius:8px;font-size:0.82rem">
+              <i class="fas fa-shield-virus mr-2"></i>Anomalias
+            </a>
+            <a href="{{ url_for('optimizacion') }}" class="btn btn-block mb-2" style="background:rgba(139,92,246,0.1);color:#a78bfa;border:1px solid rgba(139,92,246,0.2);text-align:left;border-radius:8px;font-size:0.82rem">
+              <i class="fas fa-bolt mr-2"></i>Optimizacion
+            </a>
+            <a href="/historial" class="btn btn-block" style="background:rgba(0,198,167,0.1);color:var(--brand-primary);border:1px solid rgba(0,198,167,0.2);text-align:left;border-radius:8px;font-size:0.82rem">
+              <i class="fas fa-history mr-2"></i>Historial
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+Chart.defaults.color = '#7d8590';
+Chart.defaults.borderColor = '#21262d';
+
+{% if total_anomalias > 0 %}
+// Grafica de riesgos (dona)
+new Chart(document.getElementById('chartRiesgos'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Alto', 'Medio', 'Bajo', 'Sin Riesgo'],
+    datasets: [{
+      data: [{{ riesgos.ALTO }}, {{ riesgos.MEDIO }}, {{ riesgos.BAJO }}, {{ riesgos['SIN RIESGO'] }}],
+      backgroundColor: ['rgba(248,81,73,0.8)','rgba(255,167,53,0.8)','rgba(255,214,0,0.8)','rgba(0,198,167,0.8)'],
+      borderColor: ['#f85149','#ffa735','#ffd700','#00c6a7'],
+      borderWidth: 2
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: { legend: { display: false } },
+    responsive: true,
+    maintainAspectRatio: true
+  }
+});
+{% endif %}
+
+{% if tipos_count %}
+// Grafica de tipos de anomalias (barras)
+const tiposLabels = {{ tipos_count.keys()|list|tojson }};
+const tiposData   = {{ tipos_count.values()|list|tojson }};
+const tiposColors = {
+  'SEGURIDAD': 'rgba(248,81,73,0.8)',
+  'RENDIMIENTO': 'rgba(255,167,53,0.8)',
+  'LOGICA': 'rgba(139,92,246,0.8)',
+  'BUENAS_PRACTICAS': 'rgba(56,139,253,0.8)'
+};
+new Chart(document.getElementById('chartTipos'), {
+  type: 'bar',
+  data: {
+    labels: tiposLabels,
+    datasets: [{
+      data: tiposData,
+      backgroundColor: tiposLabels.map(l => tiposColors[l] || 'rgba(139,92,246,0.8)'),
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { stepSize: 1 } },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    },
+    responsive: true,
+    maintainAspectRatio: true
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

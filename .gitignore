@@ -1,0 +1,26 @@
+# Secretos / configuracion local
+.env
+
+# Datos de runtime generados por la app (contienen credenciales de BD
+# y codigo fuente real de procedimientos almacenados de tu organizacion)
+connections.json
+historial.json
+evaluacion_dataset.json
+evaluaciones.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Entornos / IDE
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+usuarios.json 

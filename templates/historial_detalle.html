@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Detalle Historial{% endblock %}
+{% block extra_head %}
+<style>
+  .anom-card{border-radius:10px;padding:14px 16px;margin-bottom:12px;border-left:4px solid}
+  .tipo-SEGURIDAD{background:rgba(248,81,73,0.08);border-color:#f85149}
+  .tipo-RENDIMIENTO{background:rgba(255,167,53,0.08);border-color:#ffa735}
+  .tipo-LOGICA{background:rgba(139,92,246,0.08);border-color:#a78bfa}
+  .tipo-BUENAS_PRACTICAS{background:rgba(56,139,253,0.08);border-color:#58a6ff}
+  .opt-card{border-radius:10px;padding:14px 16px;margin-bottom:12px;border-left:4px solid}
+  .cat-INDICES{background:rgba(0,198,167,0.08);border-color:#00c6a7}
+  .cat-REESCRITURA{background:rgba(139,92,246,0.08);border-color:#a78bfa}
+  .cat-ESTRUCTURA{background:rgba(56,139,253,0.08);border-color:#58a6ff}
+  .cat-RENDIMIENTO{background:rgba(255,167,53,0.08);border-color:#ffa735}
+  .cat-MEMORIA{background:rgba(248,81,73,0.08);border-color:#f85149}
+  .badge-sm{font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:10px}
+  .sev-ALTA,.imp-ALTO{background:rgba(248,81,73,0.2);color:#f85149}
+  .sev-MEDIA,.imp-MEDIO{background:rgba(255,167,53,0.2);color:#ffa735}
+  .sev-BAJA,.imp-BAJO{background:rgba(255,214,0,0.2);color:#ffd700}
+  .code-mini{background:rgba(0,0,0,0.3);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:0.75rem;color:#e6edf3;border:1px solid rgba(255,255,255,0.05);white-space:pre-wrap;word-break:break-word;max-height:100px;overflow-y:auto}
+  #versionCode{background:#0d1117;border-radius:8px;padding:14px;font-family:var(--font-mono);font-size:0.78rem;border:1px solid rgba(139,92,246,0.3);max-height:400px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;color:#e6edf3}
+  .score-box{border-radius:12px;padding:14px;text-align:center;border:1px solid var(--card-border)}
+  .score-num{font-family:var(--font-mono);font-size:2rem;font-weight:700;line-height:1}
+  .score-lbl{font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px}
+  .bench-box{border-radius:12px;padding:16px;text-align:center;border:1px solid}
+  .metric-card-h{border-radius:10px;padding:12px 16px;border:1px solid var(--card-border);background:rgba(255,255,255,0.02);text-align:center}
+  .metric-val-h{font-family:var(--font-mono);font-size:1.3rem;font-weight:700;line-height:1}
+  .metric-lbl-h{font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px}
+  .metric-diff-h{font-size:0.75rem;font-weight:700;margin-top:4px}
+</style>
+{% endblock %}
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1><i class="fas {{ 'fa-shield-virus' if item.tipo=='anomalias' else 'fa-bolt' }} mr-2" style="color:{{ '#ff6b35' if item.tipo=='anomalias' else '#a78bfa' }}"></i>{{ item.sp_name }}</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item"><a href="/historial">Historial</a></li>
+          <li class="breadcrumb-item active">Detalle</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+<section class="content"><div class="container-fluid">
+  <div style="border-radius:12px;padding:20px 24px;margin-bottom:20px;background:{{ 'rgba(255,107,53,0.08)' if item.tipo=='anomalias' else 'rgba(139,92,246,0.08)' }};border:1px solid {{ 'rgba(255,107,53,0.2)' if item.tipo=='anomalias' else 'rgba(139,92,246,0.2)' }}">
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:1.1rem;font-weight:700;color:var(--text-primary);margin-bottom:6px">{{ item.sp_name }}</div>
+        <div style="font-size:0.8rem;color:var(--text-muted)"><i class="fas fa-database mr-1"></i>{{ item.bd }} &nbsp;·&nbsp; <i class="fas fa-server mr-1"></i>{{ item.motor }} &nbsp;·&nbsp; <i class="fas fa-clock mr-1"></i>{{ item.fecha }}</div>
+      </div>
+      <div class="d-flex" style="gap:8px">
+        <button onclick="exportarEste({{ item.id }})" class="btn btn-sm" style="background:rgba(0,198,167,0.15);color:#00c6a7;border:1px solid rgba(0,198,167,0.3);border-radius:6px;font-weight:600"><i class="fas fa-file-pdf mr-1"></i>Exportar PDF</button>
+        <a href="/historial" class="btn btn-sm" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);border-radius:6px;font-weight:600"><i class="fas fa-arrow-left mr-1"></i>Volver</a>
+      </div>
+    </div>
+  </div>
+
+  {% set d=item.datos %}
+
+  {% if item.tipo=='anomalias' %}
+  {% set nivel=d.get('nivel_riesgo','') %}
+  {% set score=d.get('puntuacion_calidad',0) %}
+  {% set color_score='#00c6a7' if score>=75 else '#ffa735' if score>=50 else '#f85149' %}
+  {% set color_riesgo={'ALTO':'#f85149','MEDIO':'#ffa735','BAJO':'#ffd700','SIN RIESGO':'#00c6a7'}.get(nivel,'#888') %}
+  <div class="row mb-3">
+    <div class="col-md-4"><div class="score-box"><div class="score-num" style="color:{{ color_score }}">{{ score }}</div><div class="score-lbl">Calidad</div></div></div>
+    <div class="col-md-4"><div class="score-box"><div class="score-num" style="color:{{ color_riesgo }};font-size:1.2rem">{{ nivel }}</div><div class="score-lbl">Nivel de Riesgo</div></div></div>
+    <div class="col-md-4"><div class="score-box"><div class="score-num" style="color:#ff6b35">{{ d.get('anomalias',[])|length }}</div><div class="score-lbl">Anomalias</div></div></div>
+  </div>
+  <div class="card mb-3"><div class="card-header"><i class="fas fa-info-circle mr-2" style="color:#58a6ff"></i>Resumen</div><div class="card-body"><p style="font-size:0.875rem;color:var(--text-muted);margin:0">{{ d.get('resumen','') }}</p></div></div>
+  <div class="card mb-3">
+    <div class="card-header"><i class="fas fa-exclamation-triangle mr-2" style="color:#ff6b35"></i>Anomalias ({{ d.get('anomalias',[])|length }})</div>
+    <div class="card-body">
+      {% for a in d.get('anomalias',[]) %}
+      <div class="anom-card tipo-{{ a.tipo }}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <strong style="color:var(--text-primary);font-size:0.9rem">{{ a.titulo }}</strong>
+          <div class="d-flex" style="gap:6px"><span class="badge-sm" style="background:rgba(255,255,255,0.05);color:var(--text-muted)">{{ a.tipo }}</span><span class="badge-sm sev-{{ a.severidad }}">{{ a.severidad }}</span></div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px">{{ a.descripcion }}</p>
+        {% if a.linea_aproximada %}<div class="code-mini mb-2">{{ a.linea_aproximada }}</div>{% endif %}
+        <div style="font-size:0.8rem;color:var(--brand-primary)"><i class="fas fa-lightbulb mr-1"></i>{{ a.recomendacion }}</div>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:30px;color:var(--brand-primary)"><i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i><strong>Sin anomalias detectadas</strong></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card"><div class="card-header"><i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones</div><div class="card-body"><p style="font-size:0.875rem;color:var(--text-muted);margin:0">{{ d.get('conclusiones','') }}</p></div></div>
+
+  {% else %}
+  {% set sa=d.get('puntuacion_actual',0) %}
+  {% set so=d.get('puntuacion_optimizada',0) %}
+  <div class="row mb-3">
+    <div class="col-md-3"><div class="score-box"><div class="score-num" style="color:#f85149">{{ sa }}</div><div class="score-lbl">Actual</div></div></div>
+    <div class="col-md-3"><div class="score-box"><div class="score-num" style="color:#00c6a7">{{ so }}</div><div class="score-lbl">Optimizado</div></div></div>
+    <div class="col-md-3"><div class="score-box"><div class="score-num" style="color:#a78bfa">{{ d.get('optimizaciones',[])|length }}</div><div class="score-lbl">Optimizaciones</div></div></div>
+    <div class="col-md-3"><div class="score-box"><div class="score-num" style="color:#a78bfa;font-size:1rem">{{ d.get('mejora_estimada','') }}</div><div class="score-lbl">Mejora Estimada</div></div></div>
+  </div>
+  <div class="card mb-3"><div class="card-header"><i class="fas fa-info-circle mr-2" style="color:#58a6ff"></i>Resumen</div><div class="card-body"><p style="font-size:0.875rem;color:var(--text-muted);margin:0">{{ d.get('resumen','') }}</p></div></div>
+  <div class="card mb-3">
+    <div class="card-header"><i class="fas fa-wrench mr-2" style="color:#a78bfa"></i>Optimizaciones ({{ d.get('optimizaciones',[])|length }})</div>
+    <div class="card-body">
+      {% for o in d.get('optimizaciones',[]) %}
+      <div class="opt-card cat-{{ o.categoria }}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <strong style="color:var(--text-primary);font-size:0.9rem">{{ o.titulo }}</strong>
+          <div class="d-flex" style="gap:6px"><span class="badge-sm" style="background:rgba(255,255,255,0.05);color:var(--text-muted)">{{ o.categoria }}</span><span class="badge-sm imp-{{ o.impacto }}">{{ o.impacto }}</span></div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px">{{ o.descripcion }}</p>
+        {% if o.codigo_original or o.codigo_mejorado %}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div><div style="font-size:0.68rem;color:#f85149;font-weight:600;margin-bottom:3px">ORIGINAL</div><div class="code-mini">{{ o.codigo_original }}</div></div>
+          <div><div style="font-size:0.68rem;color:#00c6a7;font-weight:600;margin-bottom:3px">MEJORADO</div><div class="code-mini" style="border-color:rgba(0,198,167,0.2)">{{ o.codigo_mejorado }}</div></div>
+        </div>
+        {% endif %}
+        <div style="font-size:0.8rem;color:#a78bfa"><i class="fas fa-rocket mr-1"></i>{{ o.beneficio }}</div>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:30px;color:var(--brand-primary)"><i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i><strong>Sin sugerencias</strong></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if d.get('indices_sugeridos') %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="fas fa-layer-group mr-2" style="color:#00c6a7"></i>Indices Sugeridos</div>
+    <div class="card-body p-0">
+      <table style="width:100%;font-size:0.82rem;border-collapse:collapse">
+        <thead><tr>
+          <th style="padding:10px 14px;color:#00c6a7;border-bottom:1px solid var(--card-border)">Tabla</th>
+          <th style="padding:10px 14px;color:#00c6a7;border-bottom:1px solid var(--card-border)">Columnas</th>
+          <th style="padding:10px 14px;color:#00c6a7;border-bottom:1px solid var(--card-border)">Tipo</th>
+          <th style="padding:10px 14px;color:#00c6a7;border-bottom:1px solid var(--card-border)">Razon</th>
+        </tr></thead>
+        <tbody>
+          {% for i in d.get('indices_sugeridos',[]) %}
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+            <td style="padding:8px 14px;font-family:var(--font-mono);color:var(--text-primary)">{{ i.tabla }}</td>
+            <td style="padding:8px 14px;font-family:var(--font-mono);color:#a78bfa">{{ i.columnas }}</td>
+            <td style="padding:8px 14px"><span style="background:rgba(139,92,246,0.15);color:#a78bfa;padding:2px 8px;border-radius:8px;font-size:0.72rem">{{ i.tipo }}</span></td>
+            <td style="padding:8px 14px;color:var(--text-muted)">{{ i.razon }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if d.get('benchmark') %}
+  {% set b=d.get('benchmark') %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="fas fa-stopwatch mr-2" style="color:#00c6a7"></i>Resultado de Benchmark Real</div>
+    <div class="card-body">
+      <div class="row mb-3">
+        <div class="col-md-4"><div class="bench-box" style="background:rgba(248,81,73,0.08);border-color:rgba(248,81,73,0.3)"><div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;color:#f85149">{{ b.promedio_original }}</div><div style="font-size:0.72rem;color:var(--text-muted)">ms Original</div></div></div>
+        <div class="col-md-4"><div class="bench-box" style="background:rgba(0,198,167,0.08);border-color:rgba(0,198,167,0.3)"><div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;color:#00c6a7">{{ b.promedio_optimizado }}</div><div style="font-size:0.72rem;color:var(--text-muted)">ms Optimizado</div></div></div>
+        <div class="col-md-4"><div class="bench-box" style="background:rgba(139,92,246,0.08);border-color:rgba(139,92,246,0.3)"><div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;color:{{ '#00c6a7' if b.ganancia else '#f85149' }}">{{ '+' if b.diferencia_pct > 0 else '' }}{{ b.diferencia_pct }}%</div><div style="font-size:0.72rem;color:var(--text-muted)">Diferencia Real</div></div></div>
+      </div>
+      <table style="width:100%;font-size:0.82rem;border-collapse:collapse">
+        <thead><tr style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em">
+          <th style="padding:8px 12px;border-bottom:1px solid var(--card-border);color:var(--text-muted)">Iter.</th>
+          <th style="padding:8px 12px;border-bottom:1px solid var(--card-border);color:#f85149">Original</th>
+          <th style="padding:8px 12px;border-bottom:1px solid var(--card-border);color:#00c6a7">Optimizado</th>
+          <th style="padding:8px 12px;border-bottom:1px solid var(--card-border);color:#a78bfa">Diferencia</th>
+        </tr></thead>
+        <tbody>
+          {% for i in range(b.iteraciones) %}
+          {% set to=b.tiempos_original[i] %}{% set top=b.tiempos_optimizado[i] %}{% set dif=to-top %}
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+            <td style="padding:7px 12px;color:var(--text-muted)">{{ i+1 }}</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:#f85149">{{ to }} ms</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:#00c6a7">{{ top }} ms</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:{{ '#00c6a7' if dif>0 else '#f85149' }}">{{ '+' if dif>0 else '' }}{{ dif|round(3) }} ms</td>
+          </tr>
+          {% endfor %}
+          <tr style="border-top:2px solid var(--card-border);font-weight:700">
+            <td style="padding:7px 12px;color:var(--text-muted)">Prom.</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:#f85149">{{ b.promedio_original }} ms</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:#00c6a7">{{ b.promedio_optimizado }} ms</td>
+            <td style="padding:7px 12px;font-family:var(--font-mono);color:{{ '#00c6a7' if b.ganancia else '#f85149' }}">{{ '+' if b.diferencia_pct>0 else '' }}{{ b.diferencia_pct }}%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      {% if b.get('cpu_original') is not none or b.get('lecturas_original') is not none %}
+      <div style="margin-top:20px">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:10px">
+          <i class="fas fa-server mr-1" style="color:#58a6ff"></i>Metricas del Motor SQL Server
+        </div>
+        <div class="row">
+          <div class="col-md-4 mb-2">
+            <div class="metric-card-h" style="border-color:rgba(139,92,246,0.2)">
+              <div style="font-size:0.7rem;color:#a78bfa;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                <i class="fas fa-microchip mr-1"></i>CPU (Worker Time)
+              </div>
+              <div class="d-flex justify-content-around">
+                <div>
+                  <div class="metric-val-h" style="color:#f85149">{{ b.get('cpu_original', 0) }} ms</div>
+                  <div class="metric-lbl-h">Original</div>
+                </div>
+                <div style="align-self:center;color:var(--text-muted)">→</div>
+                <div>
+                  <div class="metric-val-h" style="color:#00c6a7">{{ b.get('cpu_optimizado', 0) }} ms</div>
+                  <div class="metric-lbl-h">Optimizado</div>
+                </div>
+              </div>
+              {% set diff_cpu = b.get('diff_cpu_pct', 0) %}
+              <div class="metric-diff-h" style="color:{{ '#00c6a7' if diff_cpu >= 0 else '#f85149' }}">
+                {{ '+' if diff_cpu > 0 else '' }}{{ diff_cpu }}%
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4 mb-2">
+            <div class="metric-card-h" style="border-color:rgba(56,139,253,0.2)">
+              <div style="font-size:0.7rem;color:#58a6ff;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                <i class="fas fa-memory mr-1"></i>Lecturas Logicas
+              </div>
+              <div class="d-flex justify-content-around">
+                <div>
+                  <div class="metric-val-h" style="color:#f85149">{{ b.get('lecturas_original', 0) }}</div>
+                  <div class="metric-lbl-h">Original</div>
+                </div>
+                <div style="align-self:center;color:var(--text-muted)">→</div>
+                <div>
+                  <div class="metric-val-h" style="color:#00c6a7">{{ b.get('lecturas_optimizado', 0) }}</div>
+                  <div class="metric-lbl-h">Optimizado</div>
+                </div>
+              </div>
+              {% set diff_lect = b.get('diff_lect_pct', 0) %}
+              <div class="metric-diff-h" style="color:{{ '#00c6a7' if diff_lect >= 0 else '#f85149' }}">
+                {{ '+' if diff_lect > 0 else '' }}{{ diff_lect }}%
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4 mb-2">
+            <div class="metric-card-h" style="border-color:rgba(255,167,53,0.2)">
+              <div style="font-size:0.7rem;color:#ffa735;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                <i class="fas fa-hdd mr-1"></i>Lecturas Fisicas
+              </div>
+              <div class="d-flex justify-content-around">
+                <div>
+                  <div class="metric-val-h" style="color:#f85149">{{ b.get('fisicas_original', 0) }}</div>
+                  <div class="metric-lbl-h">Original</div>
+                </div>
+                <div style="align-self:center;color:var(--text-muted)">→</div>
+                <div>
+                  <div class="metric-val-h" style="color:#00c6a7">{{ b.get('fisicas_optimizado', 0) }}</div>
+                  <div class="metric-lbl-h">Optimizado</div>
+                </div>
+              </div>
+              <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">accesos a disco</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+  {% endif %}
+
+  {% if d.get('version_optimizada') %}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-code mr-2" style="color:#a78bfa"></i>Version Optimizada</span>
+      <button onclick="navigator.clipboard.writeText(document.getElementById('versionCode').textContent)" class="btn btn-sm" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);border-radius:6px"><i class="fas fa-copy mr-1"></i>Copiar</button>
+    </div>
+    <div class="card-body p-0"><pre id="versionCode">{{ d.get('version_optimizada','') }}</pre></div>
+  </div>
+  {% endif %}
+
+  <div class="card"><div class="card-header"><i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones</div><div class="card-body"><p style="font-size:0.875rem;color:var(--text-muted);margin:0">{{ d.get('conclusiones','') }}</p></div></div>
+  {% endif %}
+
+</div></section>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function exportarEste(id){
+  try{
+    const r=await fetch('/historial/exportar/'+id);
+    const d=await r.json();
+    if(d.error)throw new Error(d.error);
+    const w=window.open('','_blank');
+    w.document.write(d.html);
+    w.document.close();
+    setTimeout(()=>w.print(),800);
+  }catch(e){alert('Error: '+e.message);}
+}
+</script>
+{% endblock %}

@@ -1,0 +1,677 @@
+{% extends "base.html" %}
+{% block title %}Vistas y Funciones{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  .obj-panel { height: calc(100vh - 220px); overflow-y: auto; }
+  .obj-item { padding:10px 14px; border-bottom:1px solid var(--card-border); cursor:pointer; transition:background 0.15s; border-left:3px solid transparent; }
+  .obj-item:hover  { background:rgba(0,198,167,0.05); }
+  .obj-item.active { background:rgba(0,198,167,0.1); border-left-color:var(--brand-primary); }
+  .obj-name { font-family:var(--font-mono); font-size:0.82rem; color:var(--text-primary); font-weight:600; }
+  .obj-meta { font-size:0.7rem; color:var(--text-muted); margin-top:2px; }
+
+  .tab-selector { display:flex; gap:4px; padding:10px 10px 6px; }
+  .tab-btn { padding:5px 14px; border-radius:8px; font-size:0.78rem; font-weight:600; cursor:pointer; border:1px solid var(--card-border); color:var(--text-muted); background:transparent; transition:all 0.15s; }
+  .tab-btn.active { background:rgba(0,198,167,0.15); color:var(--brand-primary); border-color:rgba(0,198,167,0.4); }
+
+  #codeBlock { background:#0d1117 !important; border-radius:8px; font-family:var(--font-mono); font-size:0.78rem; padding:16px; max-height:340px; overflow-y:auto; border:1px solid var(--card-border); white-space:pre-wrap; word-break:break-word; }
+
+  #btnAnalizar { background:linear-gradient(135deg,var(--brand-primary),var(--brand-dark)); border:none; color:#0d1117; font-weight:700; border-radius:8px; padding:10px 24px; }
+  #btnAnalizar:disabled { opacity:0.5; cursor:not-allowed; }
+
+  .anom-card { border-radius:10px; padding:14px 16px; margin-bottom:12px; border-left:4px solid; }
+  .tipo-SEGURIDAD       { background:rgba(248,81,73,0.08);  border-color:#f85149; }
+  .tipo-RENDIMIENTO     { background:rgba(255,167,53,0.08); border-color:#ffa735; }
+  .tipo-LOGICA          { background:rgba(139,92,246,0.08); border-color:#a78bfa; }
+  .tipo-BUENAS_PRACTICAS{ background:rgba(56,139,253,0.08); border-color:#58a6ff; }
+
+  .sev-badge { font-size:0.65rem; font-weight:700; padding:2px 8px; border-radius:10px; }
+  .sev-ALTA  { background:rgba(248,81,73,0.2);  color:#f85149; }
+  .sev-MEDIA { background:rgba(255,167,53,0.2); color:#ffa735; }
+  .sev-BAJA  { background:rgba(255,214,0,0.2);  color:#ffd700; }
+
+  .riesgo-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 16px; border-radius:20px; font-weight:700; font-size:0.8rem; letter-spacing:0.05em; }
+  .riesgo-ALTO      { background:rgba(248,81,73,0.15);  color:#f85149; border:1px solid rgba(248,81,73,0.3); }
+  .riesgo-MEDIO     { background:rgba(255,167,53,0.15); color:#ffa735; border:1px solid rgba(255,167,53,0.3); }
+  .riesgo-BAJO      { background:rgba(255,214,0,0.15);  color:#ffd700; border:1px solid rgba(255,214,0,0.3); }
+  .riesgo-SIN\ RIESGO { background:rgba(0,198,167,0.15); color:var(--brand-primary); border:1px solid rgba(0,198,167,0.3); }
+
+  .quality-gauge { width:90px; height:90px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-direction:column; font-family:var(--font-mono); font-size:1.4rem; font-weight:700; flex-shrink:0; }
+
+  .ai-loading { display:none; text-align:center; padding:40px 20px; }
+  .ai-spinner { width:48px; height:48px; border:3px solid rgba(0,198,167,0.2); border-top-color:var(--brand-primary); border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 16px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  #objSearch { background:#0d1117 !important; border:1px solid var(--card-border) !important; color:var(--text-primary) !important; border-radius:8px !important; font-size:0.82rem; padding:8px 12px; }
+  #objSearch:focus { border-color:var(--brand-primary) !important; }
+
+  .obj-type-badge { font-size:0.62rem; font-weight:700; padding:1px 6px; border-radius:6px; margin-left:4px; }
+  .badge-vista { background:rgba(0,198,167,0.15); color:var(--brand-primary); }
+  .badge-funcion { background:rgba(139,92,246,0.15); color:#a78bfa; }
+
+  #btnOptimizar { background:linear-gradient(135deg,#a78bfa,#7c3aed); border:none; color:#fff; font-weight:700; border-radius:8px; padding:10px 20px; }
+  #btnOptimizar:disabled { opacity:0.5; cursor:not-allowed; }
+  .opt-card { border-radius:10px; padding:14px 16px; margin-bottom:12px; border-left:4px solid; }
+  .cat-INDICES     { background:rgba(0,198,167,0.08);  border-color:#00c6a7; }
+  .cat-REESCRITURA { background:rgba(139,92,246,0.08); border-color:#a78bfa; }
+  .cat-ESTRUCTURA  { background:rgba(56,139,253,0.08); border-color:#58a6ff; }
+  .cat-RENDIMIENTO { background:rgba(255,167,53,0.08); border-color:#ffa735; }
+  .cat-MEMORIA     { background:rgba(248,81,73,0.08);  border-color:#f85149; }
+  .imp-ALTO  { background:rgba(248,81,73,0.2);  color:#f85149; }
+  .imp-MEDIO { background:rgba(255,167,53,0.2); color:#ffa735; }
+  .imp-BAJO  { background:rgba(255,214,0,0.2);  color:#ffd700; }
+  .code-compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
+  .code-block-mini { background:rgba(0,0,0,0.3); border-radius:6px; padding:8px 10px; font-family:var(--font-mono); font-size:0.73rem; color:#e6edf3; border:1px solid rgba(255,255,255,0.05); white-space:pre-wrap; word-break:break-word; max-height:120px; overflow-y:auto; }
+  #versionOptimizada { background:#0d1117; border-radius:8px; padding:16px; font-family:var(--font-mono); font-size:0.78rem; border:1px solid rgba(139,92,246,0.3); max-height:400px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; color:#e6edf3; }
+  .opt-tabs { display:flex; gap:4px; margin-bottom:16px; flex-wrap:wrap; }
+  .opt-tab { padding:7px 16px; border-radius:8px; font-size:0.8rem; font-weight:600; cursor:pointer; border:1px solid var(--card-border); color:var(--text-muted); background:transparent; transition:all 0.15s; }
+  .opt-tab.active { background:rgba(139,92,246,0.15); color:#a78bfa; border-color:rgba(139,92,246,0.4); }
+  .score-box { border-radius:12px; padding:14px; text-align:center; border:1px solid var(--card-border); flex:1; }
+  .score-num { font-family:var(--font-mono); font-size:2rem; font-weight:700; line-height:1; }
+  .score-lbl { font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
+  .mejora-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 16px; border-radius:20px; font-weight:700; font-size:0.82rem; background:rgba(139,92,246,0.15); color:#a78bfa; border:1px solid rgba(139,92,246,0.3); }
+  .indices-table { width:100%; font-size:0.8rem; border-collapse:collapse; }
+  .indices-table th { background:rgba(139,92,246,0.1); color:#a78bfa; padding:8px 12px; font-size:0.7rem; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; border-bottom:1px solid var(--card-border); }
+  .indices-table td { padding:8px 12px; color:var(--text-muted); border-bottom:1px solid rgba(255,255,255,0.04); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1><i class="fas fa-eye mr-2" style="color:var(--brand-primary)"></i>Vistas y Funciones</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item active">Vistas y Funciones</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+
+    {% if not active_connection %}
+    <div class="alert alert-warning">
+      <i class="fas fa-exclamation-triangle mr-2"></i>
+      No hay una conexion activa. <a href="{{ url_for('configuracion') }}" style="color:inherit;font-weight:600">Configura una conexion</a> para usar esta herramienta.
+    </div>
+    {% endif %}
+
+    {% if error_msg %}
+    <div class="alert alert-danger">
+      <i class="fas fa-times-circle mr-2"></i>
+      <strong>Error al conectar:</strong> {{ error_msg }}
+    </div>
+    {% endif %}
+
+    {% if active_connection %}
+    <div class="row">
+
+      <!-- ══ Lista objetos ══ -->
+      <div class="col-md-3">
+        <div class="card" style="height:calc(100vh - 200px)">
+          <div class="card-header" style="padding:12px 14px">
+            <i class="fas fa-layer-group mr-2" style="color:var(--brand-primary)"></i>
+            Objetos de BD
+            <span class="badge ml-1" style="background:rgba(0,198,167,0.15);color:var(--brand-primary);border-radius:10px;padding:2px 8px;font-size:0.7rem">
+              {{ vistas|length + funciones|length }}
+            </span>
+          </div>
+
+          <!-- Tabs Vistas / Funciones -->
+          <div class="tab-selector">
+            <button class="tab-btn active" id="btnTabVistas" onclick="cambiarTab('vistas')">
+              <i class="fas fa-table mr-1"></i>Vistas
+              <span style="margin-left:4px;font-size:0.65rem;background:rgba(0,198,167,0.15);color:var(--brand-primary);padding:1px 5px;border-radius:6px">{{ vistas|length }}</span>
+            </button>
+            <button class="tab-btn" id="btnTabFunciones" onclick="cambiarTab('funciones')">
+              <i class="fas fa-code mr-1"></i>Funciones
+              <span style="margin-left:4px;font-size:0.65rem;background:rgba(139,92,246,0.15);color:#a78bfa;padding:1px 5px;border-radius:6px">{{ funciones|length }}</span>
+            </button>
+          </div>
+
+          <div style="padding:0 10px 6px">
+            <input type="text" id="objSearch" class="form-control" placeholder="Buscar..." oninput="filtrarObjetos(this.value)">
+          </div>
+
+          <!-- Lista Vistas -->
+          <div class="obj-panel" id="listaVistas">
+            {% if vistas %}
+              {% for obj in vistas %}
+              <div class="obj-item" data-name="{{ obj.nombre }}" data-tipo="vista" onclick="seleccionarObjeto('{{ obj.nombre }}', 'vista', this)">
+                <div class="obj-name">
+                  <i class="fas fa-table mr-1" style="font-size:0.7rem;color:var(--brand-primary);opacity:0.7"></i>
+                  {{ obj.nombre }}
+                </div>
+                {% if obj.fecha_creacion %}<div class="obj-meta">{{ obj.fecha_creacion }}</div>{% endif %}
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="padding:30px 16px;text-align:center;color:var(--text-muted);font-size:0.82rem">
+                <i class="fas fa-table" style="font-size:2rem;opacity:0.2;display:block;margin-bottom:10px"></i>
+                No se encontraron vistas.
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Lista Funciones (oculta inicialmente) -->
+          <div class="obj-panel" id="listaFunciones" style="display:none">
+            {% if funciones %}
+              {% for obj in funciones %}
+              <div class="obj-item" data-name="{{ obj.nombre }}" data-tipo="funcion" onclick="seleccionarObjeto('{{ obj.nombre }}', 'funcion', this)">
+                <div class="obj-name">
+                  <i class="fas fa-code mr-1" style="font-size:0.7rem;color:#a78bfa;opacity:0.7"></i>
+                  {{ obj.nombre }}
+                </div>
+                {% if obj.fecha_creacion %}<div class="obj-meta">{{ obj.fecha_creacion }}</div>{% endif %}
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="padding:30px 16px;text-align:center;color:var(--text-muted);font-size:0.82rem">
+                <i class="fas fa-code" style="font-size:2rem;opacity:0.2;display:block;margin-bottom:10px"></i>
+                No se encontraron funciones.
+              </div>
+            {% endif %}
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ══ Panel principal ══ -->
+      <div class="col-md-9">
+
+        <!-- Placeholder -->
+        <div id="panelInicial" class="card">
+          <div class="card-body" style="padding:60px 20px;text-align:center;color:var(--text-muted)">
+            <i class="fas fa-eye" style="font-size:2.5rem;opacity:0.2;display:block;margin-bottom:16px;color:var(--brand-primary)"></i>
+            <h5 style="color:var(--text-primary)">Selecciona una Vista o Funcion</h5>
+            <p style="font-size:0.875rem">Elige un objeto de la lista para ver su codigo y analizarlo con IA.</p>
+          </div>
+        </div>
+
+        <!-- Panel codigo + analisis -->
+        <div id="panelObjeto" style="display:none">
+
+          <!-- Header -->
+          <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>
+                <i id="objTipoIcon" class="fas fa-table mr-2" style="color:var(--brand-primary)"></i>
+                <span id="objTitulo" style="font-family:var(--font-mono)">-</span>
+                <span id="objTipoBadge" class="obj-type-badge badge-vista">VISTA</span>
+              </span>
+              <div class="d-flex" style="gap:8px">
+                <button id="btnAnalizar" onclick="analizarObjeto()" disabled>
+                  <i class="fas fa-robot mr-2"></i>Analizar con IA
+                </button>
+                <button id="btnOptimizar" onclick="optimizarObjeto()" disabled>
+                  <i class="fas fa-magic mr-2"></i>Optimizar con IA
+                </button>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div id="codeLoading" style="display:none;text-align:center;padding:30px">
+                <div class="ai-spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>
+                <small style="color:var(--text-muted)">Cargando codigo...</small>
+              </div>
+              <pre id="codeBlock"><code id="codeContent" class="language-sql"></code></pre>
+            </div>
+          </div>
+
+          <!-- Analisis IA -->
+          <div id="panelAnalisis">
+            <div class="ai-loading" id="aiLoading">
+              <div class="ai-spinner"></div>
+              <p style="color:var(--text-muted);font-size:0.875rem">Analizando con Inteligencia Artificial...</p>
+              <small style="color:var(--text-muted);font-size:0.75rem">Claude esta revisando el codigo en busca de anomalias</small>
+            </div>
+
+            <div id="resultadoAnalisis" style="display:none">
+
+              <!-- Resumen + Score -->
+              <div class="card mb-3">
+                <div class="card-header">
+                  <i class="fas fa-brain mr-2" style="color:var(--brand-primary)"></i>Analisis de Inteligencia Artificial
+                </div>
+                <div class="card-body">
+                  <div class="d-flex align-items-start" style="gap:20px">
+                    <div>
+                      <div class="quality-gauge" id="gaugeCircle">
+                        <span id="gaugeScore">-</span>
+                        <small style="font-size:0.55rem;color:var(--text-muted);font-weight:400">calidad</small>
+                      </div>
+                    </div>
+                    <div style="flex:1">
+                      <div class="d-flex align-items-center mb-2" style="gap:10px">
+                        <span id="riesgoBadge" class="riesgo-badge">-</span>
+                        <span id="tipoObjetoBadge" style="font-size:0.72rem;background:rgba(0,198,167,0.1);color:var(--brand-primary);padding:3px 10px;border-radius:10px"></span>
+                      </div>
+                      <p id="resumenTexto" style="font-size:0.875rem;color:var(--text-muted);margin-bottom:0"></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Anomalias -->
+              <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between">
+                  <span><i class="fas fa-exclamation-triangle mr-2" style="color:#ff6b35"></i>Anomalias Detectadas</span>
+                  <span id="contadorAnomalias" class="badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border-radius:10px;padding:4px 10px"></span>
+                </div>
+                <div class="card-body" id="listaAnomalias"></div>
+              </div>
+
+              <!-- Conclusiones -->
+              <div class="card">
+                <div class="card-header">
+                  <i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones y Recomendaciones
+                </div>
+                <div class="card-body">
+                  <p id="conclusionesTexto" style="font-size:0.875rem;color:var(--text-muted);margin:0"></p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+          <!-- ══ Panel Optimizacion ══ -->
+          <div id="panelOptimizacion" style="display:none">
+
+            <div class="ai-loading" id="aiLoadingOpt">
+              <div class="ai-spinner" style="border-top-color:#a78bfa"></div>
+              <p style="color:var(--text-muted);font-size:0.875rem">Optimizando con Inteligencia Artificial...</p>
+            </div>
+
+            <div id="resultadoOptimizacion" style="display:none">
+
+              <!-- Scores -->
+              <div class="card mb-3">
+                <div class="card-header"><i class="fas fa-chart-line mr-2" style="color:#a78bfa"></i>Resumen de Optimizacion</div>
+                <div class="card-body">
+                  <div class="d-flex align-items-center" style="gap:0">
+                    <div class="score-box" style="background:rgba(248,81,73,0.08);border-color:rgba(248,81,73,0.2)">
+                      <div class="score-num" id="scoreActual" style="color:#f85149">-</div>
+                      <div class="score-lbl">Rendimiento Actual</div>
+                    </div>
+                    <div style="font-size:1.8rem;color:#a78bfa;align-self:center;padding:0 12px"><i class="fas fa-arrow-right"></i></div>
+                    <div class="score-box" style="background:rgba(0,198,167,0.08);border-color:rgba(0,198,167,0.2)">
+                      <div class="score-num" id="scoreOptimizado" style="color:#00c6a7">-</div>
+                      <div class="score-lbl">Rendimiento Optimizado</div>
+                    </div>
+                    <div style="margin-left:20px;flex:1">
+                      <div class="mb-2"><span class="mejora-badge"><i class="fas fa-rocket mr-1"></i><span id="mejoraEstimada">-</span></span></div>
+                      <p id="resumenOpt" style="font-size:0.82rem;color:var(--text-muted);margin:0"></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabs -->
+              <div class="opt-tabs">
+                <button class="opt-tab active" onclick="mostrarTabOpt('tabOptimizaciones',this)">
+                  <i class="fas fa-wrench mr-1"></i>Optimizaciones
+                  <span id="badgeOpt" style="margin-left:4px;font-size:0.65rem;background:rgba(139,92,246,0.2);color:#a78bfa;padding:1px 6px;border-radius:8px"></span>
+                </button>
+                <button class="opt-tab" onclick="mostrarTabOpt('tabIndices',this)">
+                  <i class="fas fa-layer-group mr-1"></i>Indices
+                  <span id="badgeIdx" style="margin-left:4px;font-size:0.65rem;background:rgba(0,198,167,0.2);color:#00c6a7;padding:1px 6px;border-radius:8px"></span>
+                </button>
+                <button class="opt-tab" onclick="mostrarTabOpt('tabVersion',this)">
+                  <i class="fas fa-code mr-1"></i>Version Optimizada
+                </button>
+                <button class="opt-tab" onclick="mostrarTabOpt('tabConclusiones',this)">
+                  <i class="fas fa-lightbulb mr-1"></i>Conclusiones
+                </button>
+              </div>
+
+              <!-- Tab: Optimizaciones -->
+              <div id="tabOptimizaciones" class="tab-content-opt">
+                <div id="listaOptimizaciones"></div>
+              </div>
+
+              <!-- Tab: Indices -->
+              <div id="tabIndices" class="tab-content-opt" style="display:none">
+                <div class="card"><div class="card-body p-0"><div id="tablaIndices"></div></div></div>
+              </div>
+
+              <!-- Tab: Version optimizada -->
+              <div id="tabVersion" class="tab-content-opt" style="display:none">
+                <div class="card">
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-code mr-2" style="color:#a78bfa"></i>Version Optimizada</span>
+                    <button onclick="copiarVersionOpt()" class="btn btn-sm" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);border-radius:6px">
+                      <i class="fas fa-copy mr-1"></i>Copiar
+                    </button>
+                  </div>
+                  <div class="card-body p-0"><pre id="versionOptimizada"></pre></div>
+                </div>
+              </div>
+
+              <!-- Tab: Conclusiones -->
+              <div id="tabConclusiones" class="tab-content-opt" style="display:none">
+                <div class="card">
+                  <div class="card-header"><i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones</div>
+                  <div class="card-body"><p id="conclusionesOpt" style="font-size:0.875rem;color:var(--text-muted);margin:0"></p></div>
+                </div>
+              </div>
+
+            </div><!-- /resultadoOptimizacion -->
+          </div><!-- /panelOptimizacion -->
+
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+<script>
+let objActual   = null;
+let tipoActual  = 'vista';
+let codigoActual = '';
+let analisisActual = null;
+
+// ── Tabs Vistas/Funciones ────────────────────
+function cambiarTab(tab) {
+  document.getElementById('listaVistas').style.display    = tab === 'vistas'    ? '' : 'none';
+  document.getElementById('listaFunciones').style.display = tab === 'funciones' ? '' : 'none';
+  document.getElementById('btnTabVistas').classList.toggle('active',    tab === 'vistas');
+  document.getElementById('btnTabFunciones').classList.toggle('active', tab === 'funciones');
+  document.getElementById('objSearch').value = '';
+}
+
+function filtrarObjetos(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.obj-item').forEach(el => {
+    el.style.display = el.dataset.name.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── Seleccionar objeto ───────────────────────
+async function seleccionarObjeto(nombre, tipo, el) {
+  document.querySelectorAll('.obj-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+
+  objActual    = nombre;
+  tipoActual   = tipo;
+  codigoActual = '';
+  analisisActual = null;
+  versionOptActual = '';
+
+  document.getElementById('panelOptimizacion').style.display = 'none';
+  document.getElementById('resultadoOptimizacion').style.display = 'none';
+  document.getElementById('panelAnalisis').style.display = '';
+  document.getElementById('panelInicial').style.display  = 'none';
+  document.getElementById('panelObjeto').style.display   = '';
+  document.getElementById('objTitulo').textContent       = nombre;
+  document.getElementById('resultadoAnalisis').style.display = 'none';
+  document.getElementById('aiLoading').style.display     = 'none';
+  document.getElementById('btnAnalizar').disabled  = false;
+  document.getElementById('btnOptimizar').disabled = false;  
+
+  // Icono y badge segun tipo
+  const esVista = tipo === 'vista';
+  document.getElementById('objTipoIcon').className = 'fas ' + (esVista ? 'fa-table' : 'fa-code') + ' mr-2';
+  document.getElementById('objTipoIcon').style.color = esVista ? 'var(--brand-primary)' : '#a78bfa';
+  document.getElementById('objTipoBadge').textContent = esVista ? 'VISTA' : 'FUNCION';
+  document.getElementById('objTipoBadge').className = 'obj-type-badge ' + (esVista ? 'badge-vista' : 'badge-funcion');
+
+  // Cargar codigo
+  document.getElementById('codeLoading').style.display = 'block';
+  document.getElementById('codeBlock').style.display   = 'none';
+
+  try {
+    const resp = await fetch('/vistas-funciones/get_codigo', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nombre, tipo})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    codigoActual = data.codigo;
+    const codeEl = document.getElementById('codeContent');
+    codeEl.removeAttribute('data-highlighted');
+    codeEl.className = 'language-sql';
+    codeEl.textContent = codigoActual;
+    hljs.highlightElement(codeEl);
+
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display   = 'block';
+    document.getElementById('btnAnalizar').disabled      = false;
+  } catch(e) {
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display   = 'block';
+    document.getElementById('codeContent').textContent   = '-- Error: ' + e.message;
+  }
+}
+
+// ── Analizar con IA ──────────────────────────
+async function analizarObjeto() {
+  if (!objActual || !codigoActual) return;
+  document.getElementById('btnAnalizar').disabled         = true;
+  document.getElementById('resultadoAnalisis').style.display = 'none';
+  document.getElementById('aiLoading').style.display      = 'block';
+
+  try {
+    const resp = await fetch('/vistas-funciones/analizar', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nombre: objActual, tipo: tipoActual, codigo: codigoActual})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    renderAnalisis(data);
+  } catch(e) {
+    document.getElementById('aiLoading').style.display = 'none';
+    document.getElementById('resultadoAnalisis').style.display = 'block';
+    document.getElementById('listaAnomalias').innerHTML =
+      `<div class="alert alert-danger mb-0"><i class="fas fa-times-circle mr-2"></i>${e.message}</div>`;
+  } finally {
+    document.getElementById('btnAnalizar').disabled = false;
+  }
+}
+
+// ── Renderizar resultado ─────────────────────
+function renderAnalisis(data) {
+  analisisActual = data;
+  document.getElementById('aiLoading').style.display      = 'none';
+  document.getElementById('resultadoAnalisis').style.display = 'block';
+
+  const score   = data.puntuacion_calidad || 0;
+  const color   = score >= 75 ? '#00c6a7' : score >= 50 ? '#ffa735' : '#f85149';
+  const gaugeEl = document.getElementById('gaugeCircle');
+  gaugeEl.style.background = `conic-gradient(${color} ${score*3.6}deg, rgba(255,255,255,0.05) 0deg)`;
+  gaugeEl.style.border = `3px solid ${color}33`;
+  document.getElementById('gaugeScore').textContent = score;
+  document.getElementById('gaugeScore').style.color = color;
+
+  const riesgo   = data.nivel_riesgo || 'BAJO';
+  const riesgoEl = document.getElementById('riesgoBadge');
+  riesgoEl.className = 'riesgo-badge riesgo-' + riesgo;
+  const icons = {'ALTO':'🔴','MEDIO':'🟠','BAJO':'🟡','SIN RIESGO':'🟢'};
+  riesgoEl.textContent = (icons[riesgo]||'●') + ' Riesgo ' + riesgo;
+
+  document.getElementById('tipoObjetoBadge').textContent  = data.tipo_objeto || '';
+  document.getElementById('resumenTexto').textContent     = data.resumen || '';
+  document.getElementById('conclusionesTexto').textContent = data.conclusiones || '';
+
+  const anomalias = data.anomalias || [];
+  document.getElementById('contadorAnomalias').textContent = anomalias.length + ' encontrada' + (anomalias.length !== 1 ? 's' : '');
+
+  const tipoIcons = {
+    SEGURIDAD:        {icon:'fa-lock',          label:'Seguridad'},
+    RENDIMIENTO:      {icon:'fa-tachometer-alt', label:'Rendimiento'},
+    LOGICA:           {icon:'fa-project-diagram',label:'Logica'},
+    BUENAS_PRACTICAS: {icon:'fa-check-circle',   label:'Buenas Practicas'}
+  };
+
+  if (anomalias.length === 0) {
+    document.getElementById('listaAnomalias').innerHTML =
+      `<div style="text-align:center;padding:30px;color:var(--brand-primary)">
+         <i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i>
+         <strong>Sin anomalias detectadas</strong>
+         <p style="font-size:0.82rem;color:var(--text-muted);margin-top:8px">El objeto no presenta problemas evidentes.</p>
+       </div>`;
+  } else {
+    document.getElementById('listaAnomalias').innerHTML = anomalias.map(a => {
+      const t = tipoIcons[a.tipo] || {icon:'fa-exclamation', label:a.tipo};
+      return `<div class="anom-card tipo-${a.tipo}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div style="font-weight:600;font-size:0.9rem;color:var(--text-primary)">
+            <i class="fas ${t.icon} mr-2" style="font-size:0.85rem"></i>${a.titulo}
+          </div>
+          <div class="d-flex" style="gap:6px;flex-shrink:0">
+            <span style="font-size:0.65rem;background:rgba(255,255,255,0.05);color:var(--text-muted);padding:2px 8px;border-radius:10px">${t.label}</span>
+            <span class="sev-badge sev-${a.severidad}">${a.severidad}</span>
+          </div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px">${a.descripcion}</p>
+        ${a.linea_aproximada ? `<div style="background:rgba(0,0,0,0.3);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:0.75rem;color:#e6edf3;margin-bottom:8px">${escHtml(a.linea_aproximada)}</div>` : ''}
+        <div style="font-size:0.8rem;color:var(--brand-primary)"><i class="fas fa-lightbulb mr-1"></i>${a.recomendacion}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let versionOptActual = '';
+
+// ── Optimizar objeto ─────────────────────────
+async function optimizarObjeto() {
+  if (!objActual || !codigoActual) return;
+
+  // Ocultar panel analisis, mostrar panel optimizacion
+  document.getElementById('resultadoAnalisis').style.display    = 'none';
+  document.getElementById('panelAnalisis').style.display        = 'none';
+  document.getElementById('panelOptimizacion').style.display    = '';
+  document.getElementById('resultadoOptimizacion').style.display = 'none';
+  document.getElementById('aiLoadingOpt').style.display         = 'block';
+  document.getElementById('btnOptimizar').disabled              = true;
+  document.getElementById('btnAnalizar').disabled               = true;
+
+  try {
+    const resp = await fetch('/vistas-funciones/optimizar', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre: objActual, tipo: tipoActual, codigo: codigoActual})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    renderOptimizacion(data);
+  } catch(e) {
+    document.getElementById('aiLoadingOpt').style.display = 'none';
+    document.getElementById('resultadoOptimizacion').style.display = 'block';
+    document.getElementById('listaOptimizaciones').innerHTML =
+      `<div class="alert alert-danger"><i class="fas fa-times-circle mr-2"></i>${e.message}</div>`;
+  } finally {
+    document.getElementById('btnOptimizar').disabled = false;
+    document.getElementById('btnAnalizar').disabled  = false;
+  }
+}
+
+function renderOptimizacion(data) {
+  document.getElementById('aiLoadingOpt').style.display          = 'none';
+  document.getElementById('resultadoOptimizacion').style.display = 'block';
+
+  document.getElementById('scoreActual').textContent     = data.puntuacion_actual || '-';
+  document.getElementById('scoreOptimizado').textContent = data.puntuacion_optimizada || '-';
+  document.getElementById('mejoraEstimada').textContent  = data.mejora_estimada || '-';
+  document.getElementById('resumenOpt').textContent      = data.resumen || '';
+  document.getElementById('conclusionesOpt').textContent = data.conclusiones || '';
+
+  versionOptActual = data.version_optimizada || '';
+  document.getElementById('versionOptimizada').textContent = versionOptActual;
+
+  const opts = data.optimizaciones || [];
+  document.getElementById('badgeOpt').textContent = opts.length;
+
+  const catIcons = {
+    INDICES:     {icon:'fa-layer-group', label:'Indices'},
+    REESCRITURA: {icon:'fa-pen',         label:'Reescritura'},
+    ESTRUCTURA:  {icon:'fa-sitemap',     label:'Estructura'},
+    RENDIMIENTO: {icon:'fa-tachometer-alt', label:'Rendimiento'},
+    MEMORIA:     {icon:'fa-memory',      label:'Memoria'}
+  };
+
+  document.getElementById('listaOptimizaciones').innerHTML = opts.length === 0
+    ? `<div class="card"><div class="card-body" style="text-align:center;padding:40px;color:var(--brand-primary)">
+         <i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i>
+         <strong>El objeto ya esta bien optimizado</strong>
+       </div></div>`
+    : opts.map(o => {
+        const c = catIcons[o.categoria] || {icon:'fa-wrench', label:o.categoria};
+        const ic = o.impacto || 'MEDIO';
+        return `<div class="opt-card cat-${o.categoria}">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div style="font-weight:600;font-size:0.9rem;color:var(--text-primary)">
+              <i class="fas ${c.icon} mr-2" style="font-size:0.85rem"></i>${o.titulo}
+            </div>
+            <div class="d-flex" style="gap:6px;flex-shrink:0">
+              <span style="font-size:0.65rem;background:rgba(255,255,255,0.05);color:var(--text-muted);padding:2px 8px;border-radius:10px">${c.label}</span>
+              <span class="sev-badge imp-${ic}">${ic}</span>
+            </div>
+          </div>
+          <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px">${o.descripcion}</p>
+          ${(o.codigo_original||o.codigo_mejorado) ? `<div class="code-compare">
+            <div><div style="font-size:0.68rem;color:#f85149;font-weight:600;margin-bottom:3px">ORIGINAL</div>
+              <div class="code-block-mini">${escHtml(o.codigo_original||'')}</div></div>
+            <div><div style="font-size:0.68rem;color:#00c6a7;font-weight:600;margin-bottom:3px">MEJORADO</div>
+              <div class="code-block-mini" style="border-color:rgba(0,198,167,0.2)">${escHtml(o.codigo_mejorado||'')}</div></div>
+          </div>` : ''}
+          <div style="font-size:0.8rem;color:#a78bfa"><i class="fas fa-rocket mr-1"></i>${o.beneficio}</div>
+        </div>`;
+      }).join('');
+
+  const indices = data.indices_sugeridos || [];
+  document.getElementById('badgeIdx').textContent = indices.length;
+  document.getElementById('tablaIndices').innerHTML = indices.length === 0
+    ? `<div style="padding:30px;text-align:center;color:var(--text-muted);font-size:0.82rem">No se sugieren indices adicionales.</div>`
+    : `<table class="indices-table">
+        <thead><tr><th>Tabla</th><th>Columnas</th><th>Tipo</th><th>Razon</th></tr></thead>
+        <tbody>${indices.map(i=>`<tr>
+          <td style="color:var(--text-primary);font-family:var(--font-mono)">${i.tabla}</td>
+          <td style="color:#a78bfa;font-family:var(--font-mono)">${i.columnas}</td>
+          <td><span style="background:rgba(139,92,246,0.15);color:#a78bfa;padding:2px 8px;border-radius:8px;font-size:0.72rem">${i.tipo}</span></td>
+          <td>${i.razon}</td>
+        </tr>`).join('')}</tbody>
+      </table>`;
+
+  mostrarTabOpt('tabOptimizaciones', document.querySelector('.opt-tab'));
+}
+
+function mostrarTabOpt(tabId, btn) {
+  document.querySelectorAll('.tab-content-opt').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.opt-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).style.display = 'block';
+  if (btn) btn.classList.add('active');
+}
+
+function copiarVersionOpt() {
+  navigator.clipboard.writeText(versionOptActual).then(() => {
+    const btn = document.querySelector('[onclick="copiarVersionOpt()"]');
+    btn.innerHTML = '<i class="fas fa-check mr-1"></i>Copiado';
+    setTimeout(() => { btn.innerHTML = '<i class="fas fa-copy mr-1"></i>Copiar'; }, 2000);
+  });
+}
+
+// Modificar seleccionarObjeto para resetear panel optimizacion
+const _origSeleccionar = seleccionarObjeto;
+// Override: reset optimizacion panel on new selection
+document.addEventListener('DOMContentLoaded', () => {});
+</script>
+{% endblock %}

@@ -1,0 +1,951 @@
+{% extends "base.html" %}
+{% block title %}Optimizacion SQL{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  .sp-panel { height: calc(100vh - 220px); overflow-y: auto; }
+  .sp-item { padding:10px 14px; border-bottom:1px solid var(--card-border); cursor:pointer; transition:background 0.15s; border-left:3px solid transparent; }
+  .sp-item:hover  { background:rgba(139,92,246,0.05); }
+  .sp-item.active { background:rgba(139,92,246,0.1); border-left-color:#a78bfa; }
+  .sp-item .sp-name { font-family:var(--font-mono); font-size:0.82rem; color:var(--text-primary); font-weight:600; }
+  .sp-item .sp-meta { font-size:0.7rem; color:var(--text-muted); margin-top:2px; }
+
+  #codeBlock { background:#0d1117 !important; border-radius:8px; font-family:var(--font-mono); font-size:0.78rem; padding:16px; max-height:280px; overflow-y:auto; border:1px solid var(--card-border); white-space:pre-wrap; word-break:break-word; }
+
+  #btnOptimizar { background:linear-gradient(135deg,#a78bfa,#7c3aed); border:none; color:#fff; font-weight:700; border-radius:8px; padding:10px 24px; }
+  #btnOptimizar:disabled { opacity:0.5; cursor:not-allowed; }
+  #btnBenchmark { background:linear-gradient(135deg,#00c6a7,#007a66); border:none; color:#0d1117; font-weight:700; border-radius:8px; padding:8px 20px; }
+  #btnBenchmark:disabled { opacity:0.5; cursor:not-allowed; }
+  #btnEjecutarSolo { background:rgba(139,92,246,0.15); border:1px solid rgba(139,92,246,0.3); color:#a78bfa; font-weight:600; border-radius:8px; padding:8px 16px; }
+  #btnEjecutarSolo:disabled { opacity:0.5; cursor:not-allowed; }
+
+  .score-box { border-radius:12px; padding:16px 20px; text-align:center; flex:1; border:1px solid var(--card-border); }
+  .score-num { font-family:var(--font-mono); font-size:2.2rem; font-weight:700; line-height:1; }
+  .score-label { font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
+  .score-arrow { font-size:1.8rem; color:#a78bfa; align-self:center; padding:0 12px; }
+
+  .opt-card { border-radius:10px; padding:14px 16px; margin-bottom:12px; border-left:4px solid; }
+  .cat-INDICES     { background:rgba(0,198,167,0.08);  border-color:#00c6a7; }
+  .cat-REESCRITURA { background:rgba(139,92,246,0.08); border-color:#a78bfa; }
+  .cat-ESTRUCTURA  { background:rgba(56,139,253,0.08); border-color:#58a6ff; }
+  .cat-RENDIMIENTO { background:rgba(255,167,53,0.08); border-color:#ffa735; }
+  .cat-MEMORIA     { background:rgba(248,81,73,0.08);  border-color:#f85149; }
+
+  .opt-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+  .opt-titulo { font-weight:600; font-size:0.9rem; color:var(--text-primary); }
+  .imp-badge  { font-size:0.65rem; font-weight:700; padding:2px 8px; border-radius:10px; letter-spacing:0.06em; flex-shrink:0; margin-left:8px; }
+  .imp-ALTO  { background:rgba(248,81,73,0.2);  color:#f85149; }
+  .imp-MEDIO { background:rgba(255,167,53,0.2); color:#ffa735; }
+  .imp-BAJO  { background:rgba(255,214,0,0.2);  color:#ffd700; }
+
+  .opt-desc { font-size:0.82rem; color:var(--text-muted); margin-bottom:10px; }
+  .code-compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
+  .code-compare-label { font-size:0.68rem; font-weight:600; letter-spacing:0.08em; margin-bottom:4px; }
+  .code-block-mini { background:rgba(0,0,0,0.3); border-radius:6px; padding:8px 10px; font-family:var(--font-mono); font-size:0.73rem; color:#e6edf3; border:1px solid rgba(255,255,255,0.05); white-space:pre-wrap; word-break:break-word; max-height:120px; overflow-y:auto; }
+  .beneficio { font-size:0.8rem; color:#a78bfa; }
+
+  .indices-table { width:100%; font-size:0.8rem; border-collapse:separate; border-spacing:0; }
+  .indices-table th { background:rgba(139,92,246,0.1); color:#a78bfa; padding:8px 12px; font-size:0.7rem; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; border-bottom:1px solid var(--card-border); }
+  .indices-table td { padding:8px 12px; color:var(--text-muted); border-bottom:1px solid rgba(255,255,255,0.04); }
+  .indices-table td:first-child { color:var(--text-primary); font-family:var(--font-mono); }
+  .indices-table tr:last-child td { border-bottom:none; }
+
+  #versionOptimizada { background:#0d1117; border-radius:8px; padding:16px; font-family:var(--font-mono); font-size:0.78rem; border:1px solid rgba(139,92,246,0.3); max-height:400px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; color:#e6edf3; }
+
+  /* Benchmark */
+  .bench-bar-wrap { background:rgba(255,255,255,0.05); border-radius:20px; height:32px; overflow:hidden; flex:1; }
+  .bench-bar { height:100%; border-radius:20px; display:flex; align-items:center; padding:0 14px; font-family:var(--font-mono); font-size:0.78rem; font-weight:700; transition:width 1s ease; min-width:60px; }
+  .bench-bar-orig { background:linear-gradient(90deg,rgba(248,81,73,0.8),rgba(248,81,73,0.4)); color:#fff; }
+  .bench-bar-opt  { background:linear-gradient(90deg,rgba(0,198,167,0.8),rgba(0,198,167,0.4)); color:#0d1117; }
+
+  .bench-result-box { border-radius:12px; padding:20px; text-align:center; border:1px solid; flex:1; }
+  .bench-winner { background:rgba(0,198,167,0.08); border-color:rgba(0,198,167,0.3); }
+  .bench-loser  { background:rgba(248,81,73,0.08);  border-color:rgba(248,81,73,0.2); }
+
+  .param-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
+  .param-input { background:#0d1117 !important; border:1px solid var(--card-border) !important; color:var(--text-primary) !important; border-radius:6px !important; font-size:0.82rem; padding:7px 10px; width:100%; }
+  .param-input:focus { border-color:#a78bfa !important; outline:none; box-shadow:0 0 0 3px rgba(139,92,246,0.15); }
+  .param-label { font-size:0.72rem; color:var(--text-muted); font-weight:500; letter-spacing:0.04em; display:block; margin-bottom:4px; }
+  .param-tipo  { font-size:0.63rem; color:#a78bfa; font-family:var(--font-mono); background:rgba(139,92,246,0.1); padding:1px 5px; border-radius:4px; margin-left:4px; }
+
+  .iter-dots { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .iter-dot { width:12px; height:12px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:0.55rem; font-weight:700; }
+  .iter-orig { background:rgba(248,81,73,0.3); color:#f85149; border:1px solid #f85149; }
+  .iter-opt  { background:rgba(0,198,167,0.3); color:#00c6a7; border:1px solid #00c6a7; }
+
+  .mejora-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 16px; border-radius:20px; font-weight:700; font-size:0.82rem; background:rgba(139,92,246,0.15); color:#a78bfa; border:1px solid rgba(139,92,246,0.3); }
+
+  .opt-tabs { display:flex; gap:4px; margin-bottom:16px; flex-wrap:wrap; }
+  .opt-tab { padding:7px 16px; border-radius:8px; font-size:0.8rem; font-weight:600; cursor:pointer; border:1px solid var(--card-border); color:var(--text-muted); background:transparent; transition:all 0.15s; }
+  .opt-tab.active { background:rgba(139,92,246,0.15); color:#a78bfa; border-color:rgba(139,92,246,0.4); }
+
+  .ai-loading { display:none; text-align:center; padding:40px 20px; }
+  .ai-spinner { width:48px; height:48px; border:3px solid rgba(139,92,246,0.2); border-top-color:#a78bfa; border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 16px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  #spSearch { background:#0d1117 !important; border:1px solid var(--card-border) !important; color:var(--text-primary) !important; border-radius:8px !important; font-size:0.82rem; padding:8px 12px; }
+  #spSearch:focus { border-color:#a78bfa !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6">
+        <h1><i class="fas fa-bolt mr-2" style="color:#a78bfa"></i>Optimizacion de Consultas SQL</h1>
+      </div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item active">Optimizacion SQL</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+
+    {% if not active_connection %}
+    <div class="alert alert-warning">
+      <i class="fas fa-exclamation-triangle mr-2"></i>
+      No hay una conexion activa. <a href="{{ url_for('configuracion') }}" style="color:inherit;font-weight:600">Configura una conexion</a> para usar esta herramienta.
+    </div>
+    {% endif %}
+
+    {% if error_msg %}
+    <div class="alert alert-danger">
+      <i class="fas fa-times-circle mr-2"></i>
+      <strong>Error al conectar:</strong> {{ error_msg }}
+    </div>
+    {% endif %}
+
+    {% if active_connection %}
+    <div class="row">
+
+      <!-- Lista SP -->
+      <div class="col-md-3">
+        <div class="card" style="height:calc(100vh - 200px)">
+          <div class="card-header" style="padding:12px 14px">
+            <i class="fas fa-list mr-2" style="color:#a78bfa"></i>Stored Procedures
+            <span class="badge ml-1" style="background:rgba(139,92,246,0.15);color:#a78bfa;border-radius:10px;padding:2px 8px;font-size:0.7rem">{{ stored_procedures|length }}</span>
+          </div>
+          <div style="padding:10px 10px 6px">
+            <input type="text" id="spSearch" class="form-control" placeholder="Buscar SP..." oninput="filtrarSP(this.value)">
+          </div>
+          <div class="sp-panel" id="spList">
+            {% if stored_procedures %}
+              {% for sp in stored_procedures %}
+              <div class="sp-item" data-name="{{ sp.nombre }}" onclick="seleccionarSP('{{ sp.nombre }}', this)">
+                <div class="sp-name"><i class="fas fa-code mr-1" style="font-size:0.7rem;opacity:0.6"></i>{{ sp.nombre }}</div>
+                {% if sp.fecha_creacion %}<div class="sp-meta">{{ sp.fecha_creacion }}</div>{% endif %}
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="padding:30px 16px;text-align:center;color:var(--text-muted);font-size:0.82rem">
+                <i class="fas fa-database" style="font-size:2rem;opacity:0.2;display:block;margin-bottom:10px"></i>
+                No se encontraron stored procedures.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel principal -->
+      <div class="col-md-9">
+
+        <div id="panelInicial" class="card">
+          <div class="card-body" style="padding:60px 20px;text-align:center;color:var(--text-muted)">
+            <i class="fas fa-bolt" style="font-size:2.5rem;opacity:0.2;display:block;margin-bottom:16px;color:#a78bfa"></i>
+            <h5 style="color:var(--text-primary)">Selecciona un Stored Procedure</h5>
+            <p style="font-size:0.875rem">Elige un SP para ver su codigo y obtener sugerencias de optimizacion con IA.</p>
+          </div>
+        </div>
+
+        <div id="panelSP" style="display:none">
+
+          <!-- Codigo -->
+          <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span><i class="fas fa-code mr-2" style="color:#a78bfa"></i><span id="spTitulo" style="font-family:var(--font-mono)">-</span></span>
+              <div class="d-flex" style="gap:8px">
+                <button id="btnOptimizar" onclick="optimizarSP()" disabled>
+                  <i class="fas fa-magic mr-2"></i>Optimizar con IA
+                </button>
+                <button id="btnExportarOpt" onclick="exportarOptPDF()" disabled style="background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);color:#a78bfa;font-weight:600;border-radius:8px;padding:10px 18px">
+                  <i class="fas fa-file-pdf mr-2"></i>Exportar PDF
+                </button>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div id="codeLoading" style="display:none;text-align:center;padding:30px">
+                <div class="ai-spinner" style="width:32px;height:32px;border-top-color:#a78bfa;margin:0 auto 10px"></div>
+                <small style="color:var(--text-muted)">Cargando codigo...</small>
+              </div>
+              <pre id="codeBlock"><code id="codeContent" class="language-sql"></code></pre>
+            </div>
+          </div>
+
+          <!-- Resultado -->
+          <div id="panelOptimizacion">
+            <div class="ai-loading" id="aiLoading">
+              <div class="ai-spinner"></div>
+              <p style="color:var(--text-muted);font-size:0.875rem">Analizando y optimizando con Inteligencia Artificial...</p>
+              <small style="color:var(--text-muted);font-size:0.75rem">Claude esta generando sugerencias de optimizacion</small>
+            </div>
+
+            <div id="resultadoOptimizacion" style="display:none">
+
+              <!-- Scores -->
+              <div class="card mb-3">
+                <div class="card-header"><i class="fas fa-chart-line mr-2" style="color:#a78bfa"></i>Resumen de Optimizacion</div>
+                <div class="card-body">
+                  <div class="d-flex align-items-center" style="gap:0">
+                    <div class="score-box" style="background:rgba(248,81,73,0.08);border-color:rgba(248,81,73,0.2)">
+                      <div class="score-num" id="scoreActual" style="color:#f85149">-</div>
+                      <div class="score-label">Rendimiento actual</div>
+                    </div>
+                    <div class="score-arrow"><i class="fas fa-arrow-right"></i></div>
+                    <div class="score-box" style="background:rgba(0,198,167,0.08);border-color:rgba(0,198,167,0.2)">
+                      <div class="score-num" id="scoreOptimizado" style="color:#00c6a7">-</div>
+                      <div class="score-label">Rendimiento optimizado</div>
+                    </div>
+                    <div style="margin-left:20px;flex:1">
+                      <div class="mb-2"><span class="mejora-badge"><i class="fas fa-rocket mr-1"></i><span id="mejoraEstimada">-</span></span></div>
+                      <p id="resumenOpt" style="font-size:0.82rem;color:var(--text-muted);margin:0"></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabs -->
+              <div class="opt-tabs">
+                <button class="opt-tab active" onclick="mostrarTab('tabOptimizaciones',this)">
+                  <i class="fas fa-wrench mr-1"></i>Optimizaciones
+                  <span id="badgeOpt" style="margin-left:4px;font-size:0.65rem;background:rgba(139,92,246,0.2);color:#a78bfa;padding:1px 6px;border-radius:8px"></span>
+                </button>
+                <button class="opt-tab" onclick="mostrarTab('tabIndices',this)">
+                  <i class="fas fa-layer-group mr-1"></i>Indices Sugeridos
+                  <span id="badgeIdx" style="margin-left:4px;font-size:0.65rem;background:rgba(0,198,167,0.2);color:#00c6a7;padding:1px 6px;border-radius:8px"></span>
+                </button>
+                <button class="opt-tab" onclick="mostrarTab('tabVersion',this)">
+                  <i class="fas fa-code mr-1"></i>Version Optimizada
+                </button>
+                <button class="opt-tab" onclick="mostrarTab('tabConclusiones',this)">
+                  <i class="fas fa-lightbulb mr-1"></i>Conclusiones
+                </button>
+                <button class="opt-tab" onclick="mostrarTab('tabBenchmark',this);cargarParametros()">
+                  <i class="fas fa-stopwatch mr-1"></i>Benchmark
+                  <span style="margin-left:4px;font-size:0.6rem;background:rgba(0,198,167,0.2);color:#00c6a7;padding:1px 5px;border-radius:8px">NUEVO</span>
+                </button>
+              </div>
+
+              <!-- Tab Optimizaciones -->
+              <div id="tabOptimizaciones" class="tab-content-opt">
+                <div id="listaOptimizaciones"></div>
+              </div>
+
+              <!-- Tab Indices -->
+              <div id="tabIndices" class="tab-content-opt" style="display:none">
+                <div class="card"><div class="card-body p-0"><div id="tablaIndices"></div></div></div>
+              </div>
+
+              <!-- Tab Version optimizada -->
+              <div id="tabVersion" class="tab-content-opt" style="display:none">
+                <div class="card">
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-code mr-2" style="color:#a78bfa"></i>Version Optimizada del SP</span>
+                    <button onclick="copiarCodigo()" class="btn btn-sm" style="background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3);border-radius:6px">
+                      <i class="fas fa-copy mr-1"></i>Copiar
+                    </button>
+                  </div>
+                  <div class="card-body p-0"><pre id="versionOptimizada"></pre></div>
+                </div>
+              </div>
+
+              <!-- Tab Conclusiones -->
+              <div id="tabConclusiones" class="tab-content-opt" style="display:none">
+                <div class="card">
+                  <div class="card-header"><i class="fas fa-lightbulb mr-2" style="color:#ffd700"></i>Conclusiones y Recomendaciones</div>
+                  <div class="card-body"><p id="conclusionesOpt" style="font-size:0.875rem;color:var(--text-muted);margin:0"></p></div>
+                </div>
+              </div>
+
+              <!-- Tab Benchmark -->
+              <div id="tabBenchmark" class="tab-content-opt" style="display:none">
+
+                <div class="card mb-3">
+                  <div class="card-header"><i class="fas fa-stopwatch mr-2" style="color:#00c6a7"></i>Benchmark de Ejecucion</div>
+                  <div class="card-body">
+                    <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px">
+                      Ingresa los parametros del SP, luego ejecuta el benchmark para comparar los tiempos de ejecucion
+                      entre el procedimiento <strong style="color:var(--text-primary)">original</strong> y la
+                      <strong style="color:#00c6a7">version optimizada</strong> propuesta por la IA.
+                    </p>
+
+                    <!-- Parametros -->
+                    <div id="paramLoading" style="display:none;text-align:center;padding:20px">
+                      <div class="ai-spinner" style="width:28px;height:28px;border-top-color:#00c6a7;margin:0 auto 8px"></div>
+                      <small style="color:var(--text-muted)">Detectando parametros...</small>
+                    </div>
+
+                    <div id="paramContainer">
+                      <div style="text-align:center;padding:20px;color:var(--text-muted);font-size:0.82rem">
+                        Haz clic en la pestana Benchmark para cargar los parametros.
+                      </div>
+                    </div>
+
+                    <!-- Iteraciones -->
+                    <div class="row mt-3 align-items-end">
+                      <div class="col-md-4">
+                        <label class="param-label">NUMERO DE ITERACIONES</label>
+                        <select id="selectIteraciones" class="param-input" style="cursor:pointer">
+                          <option value="1">1 iteracion</option>
+                          <option value="3" selected>3 iteraciones</option>
+                          <option value="5">5 iteraciones</option>
+                          <option value="10">10 iteraciones</option>
+                        </select>
+                      </div>
+                      <div class="col-md-8 d-flex" style="gap:10px">
+                        <button id="btnEjecutarSolo" onclick="ejecutarSolo()" disabled>
+                          <i class="fas fa-play mr-1"></i>Solo ejecutar SP
+                        </button>
+                        <button id="btnBenchmark" onclick="ejecutarBenchmark()" disabled>
+                          <i class="fas fa-stopwatch mr-1"></i>Comparar Original vs Optimizado
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Aviso -->
+                    <div style="margin-top:12px;padding:10px 14px;background:rgba(255,167,53,0.08);border:1px solid rgba(255,167,53,0.2);border-radius:8px;font-size:0.78rem;color:#ffa735">
+                      <i class="fas fa-exclamation-triangle mr-2"></i>
+                      El benchmark crea un SP temporal (<code style="font-size:0.72rem">_OPT_TEMP</code>) en la BD, lo ejecuta y lo elimina automaticamente.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Spinner benchmark -->
+                <div id="benchLoading" style="display:none;text-align:center;padding:40px">
+                  <div class="ai-spinner" style="border-top-color:#00c6a7"></div>
+                  <p style="color:var(--text-muted);font-size:0.875rem">Ejecutando y midiendo tiempos...</p>
+                </div>
+
+                <!-- Resultado ejecucion simple -->
+                <div id="resultadoEjecucion" style="display:none">
+                  <div class="card mb-3">
+                    <div class="card-header"><i class="fas fa-play mr-2" style="color:#a78bfa"></i>Resultado de Ejecucion</div>
+                    <div class="card-body" id="contenidoEjecucion"></div>
+                  </div>
+                </div>
+
+                <!-- Resultado benchmark -->
+                <div id="resultadoBenchmark" style="display:none">
+
+                  <!-- Resumen visual -->
+                  <div class="card mb-3">
+                    <div class="card-header"><i class="fas fa-chart-bar mr-2" style="color:#00c6a7"></i>Comparacion de Tiempos</div>
+                    <div class="card-body">
+
+                      <!-- Barras -->
+                      <div class="mb-4">
+                        <div class="d-flex align-items-center mb-2" style="gap:12px">
+                          <div style="width:140px;font-size:0.78rem;color:var(--text-muted);text-align:right;flex-shrink:0">Original</div>
+                          <div class="bench-bar-wrap">
+                            <div class="bench-bar bench-bar-orig" id="barOrig" style="width:100%">
+                              <span id="labelOrig">-</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap:12px">
+                          <div style="width:140px;font-size:0.78rem;color:var(--text-muted);text-align:right;flex-shrink:0">Optimizado</div>
+                          <div class="bench-bar-wrap">
+                            <div class="bench-bar bench-bar-opt" id="barOpt" style="width:50%">
+                              <span id="labelOpt">-</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Cajas resultado -->
+                      <div class="d-flex" style="gap:16px">
+                        <div class="bench-result-box" id="boxOrig">
+                          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:6px">SP Original</div>
+                          <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700" id="valOrig">-</div>
+                          <div style="font-size:0.72rem;color:var(--text-muted)">ms promedio</div>
+                          <div class="iter-dots" id="dotsOrig" style="justify-content:center"></div>
+                        </div>
+                        <div style="align-self:center;font-size:2rem;color:var(--text-muted)">vs</div>
+                        <div class="bench-result-box" id="boxOpt">
+                          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:6px">SP Optimizado</div>
+                          <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700" id="valOpt">-</div>
+                          <div style="font-size:0.72rem;color:var(--text-muted)">ms promedio</div>
+                          <div class="iter-dots" id="dotsOpt" style="justify-content:center"></div>
+                        </div>
+                        <div class="bench-result-box" style="background:rgba(139,92,246,0.08);border-color:rgba(139,92,246,0.3)">
+                          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:6px">Diferencia</div>
+                          <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;color:#a78bfa" id="valDiff">-</div>
+                          <div style="font-size:0.72rem;color:var(--text-muted)">% de mejora</div>
+                          <div id="veredicto" style="margin-top:8px;font-size:0.78rem;font-weight:600"></div>
+                        </div>
+                      </div>
+
+                      <!-- Metricas SQL Server -->
+                      <div id="metricasSQLServer" class="mt-4" style="display:none">
+                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:10px">
+                          <i class="fas fa-server mr-1" style="color:#58a6ff"></i>Metricas del Motor SQL Server
+                        </div>
+                        <div class="row">
+                          <div class="col-md-3 mb-2">
+                            <div class="metric-card" style="border-color:rgba(139,92,246,0.2)">
+                              <div style="font-size:0.7rem;color:#a78bfa;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                                <i class="fas fa-microchip mr-1"></i>CPU (Worker Time)
+                              </div>
+                              <div class="d-flex justify-content-around">
+                                <div>
+                                  <div class="metric-val" style="color:#f85149" id="metCpuOrig">-</div>
+                                  <div class="metric-lbl">Original</div>
+                                </div>
+                                <div style="align-self:center;color:var(--text-muted)">→</div>
+                                <div>
+                                  <div class="metric-val" style="color:#00c6a7" id="metCpuOpt">-</div>
+                                  <div class="metric-lbl">Optimizado</div>
+                                </div>
+                              </div>
+                              <div id="metCpuDiff" class="metric-diff metric-ganancia">-</div>
+                            </div>
+                          </div>
+                          <div class="col-md-3 mb-2">
+                            <div class="metric-card" style="border-color:rgba(56,139,253,0.2)">
+                              <div style="font-size:0.7rem;color:#58a6ff;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                                <i class="fas fa-memory mr-1"></i>Lecturas Logicas
+                              </div>
+                              <div class="d-flex justify-content-around">
+                                <div>
+                                  <div class="metric-val" style="color:#f85149" id="metLectOrig">-</div>
+                                  <div class="metric-lbl">Original</div>
+                                </div>
+                                <div style="align-self:center;color:var(--text-muted)">→</div>
+                                <div>
+                                  <div class="metric-val" style="color:#00c6a7" id="metLectOpt">-</div>
+                                  <div class="metric-lbl">Optimizado</div>
+                                </div>
+                              </div>
+                              <div id="metLectDiff" class="metric-diff metric-ganancia">-</div>
+                            </div>
+                          </div>
+                          <div class="col-md-3 mb-2">
+                            <div class="metric-card" style="border-color:rgba(255,167,53,0.2)">
+                              <div style="font-size:0.7rem;color:#ffa735;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                                <i class="fas fa-hdd mr-1"></i>Lecturas Fisicas
+                              </div>
+                              <div class="d-flex justify-content-around">
+                                <div>
+                                  <div class="metric-val" style="color:#f85149" id="metFisOrig">-</div>
+                                  <div class="metric-lbl">Original</div>
+                                </div>
+                                <div style="align-self:center;color:var(--text-muted)">→</div>
+                                <div>
+                                  <div class="metric-val" style="color:#00c6a7" id="metFisOpt">-</div>
+                                  <div class="metric-lbl">Optimizado</div>
+                                </div>
+                              </div>
+                              <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">accesos a disco</div>
+                            </div>
+                          </div>
+                          <div class="col-md-3 mb-2" id="cardMemoria">
+                            <div class="metric-card" style="border-color:rgba(236,72,153,0.2)">
+                              <div style="font-size:0.7rem;color:#ec4899;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em">
+                                <i class="fas fa-sd-card mr-1"></i>Memoria Otorgada
+                              </div>
+                              <div class="d-flex justify-content-around">
+                                <div>
+                                  <div class="metric-val" style="color:#f85149" id="metMemOrig">-</div>
+                                  <div class="metric-lbl">Original</div>
+                                </div>
+                                <div style="align-self:center;color:var(--text-muted)">→</div>
+                                <div>
+                                  <div class="metric-val" style="color:#00c6a7" id="metMemOpt">-</div>
+                                  <div class="metric-lbl">Optimizado</div>
+                                </div>
+                              </div>
+                              <div id="metMemDiff" class="metric-diff metric-ganancia">-</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div id="avisoMemoriaNoSoportada" class="alert alert-warning mt-2" style="display:none;font-size:0.78rem;padding:8px 14px">
+                          <i class="fas fa-info-circle mr-1"></i>Tu versión de SQL Server no expone las columnas de memoria de <code>sys.dm_exec_query_stats</code> (requiere SQL Server 2016 SP1+, 2014 SP2+ o 2012 SP3+). El resto de las métricas sí se calcularon con normalidad.
+                        </div>
+                      </div>
+
+                      <!-- Detalle iteraciones -->
+                      <div class="mt-4">
+                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:8px">Detalle por iteracion (ms)</div>
+                        <div id="tablaIteraciones"></div>
+                      </div>
+
+                    </div>
+                  </div>
+                </div><!-- /resultadoBenchmark -->
+
+              </div><!-- /tabBenchmark -->
+
+            </div><!-- /resultadoOptimizacion -->
+          </div>
+
+        </div><!-- /panelSP -->
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+<script>
+let spActual     = null;
+let codigoActual = '';
+let versionOpt   = '';
+let parametrosSP = [];
+let parametrosCargados = false;
+
+function filtrarSP(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.sp-item').forEach(el => {
+    el.style.display = el.dataset.name.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+async function seleccionarSP(nombre, el) {
+  benchmarkActual = null;
+  document.querySelectorAll('.sp-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  spActual = nombre;
+  codigoActual = '';
+  versionOpt   = '';
+  parametrosCargados = false;
+  parametrosSP = [];
+
+  document.getElementById('panelInicial').style.display = 'none';
+  document.getElementById('panelSP').style.display = '';
+  document.getElementById('spTitulo').textContent = nombre;
+  document.getElementById('btnOptimizar').disabled = true;
+  document.getElementById('resultadoOptimizacion').style.display = 'none';
+  document.getElementById('aiLoading').style.display = 'none';
+  document.getElementById('resultadoBenchmark').style.display = 'none';
+  document.getElementById('resultadoEjecucion').style.display = 'none';
+  document.getElementById('codeLoading').style.display = 'block';
+  document.getElementById('codeBlock').style.display = 'none';
+
+  try {
+    const resp = await fetch('/optimizacion/get_sp', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    codigoActual = data.codigo;
+    const codeEl = document.getElementById('codeContent');
+    codeEl.removeAttribute('data-highlighted');
+    codeEl.className = 'language-sql';
+    codeEl.textContent = codigoActual;
+    hljs.highlightElement(codeEl);
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display = 'block';
+    document.getElementById('btnOptimizar').disabled = false;
+  } catch(e) {
+    document.getElementById('codeLoading').style.display = 'none';
+    document.getElementById('codeBlock').style.display = 'block';
+    document.getElementById('codeContent').textContent = '-- Error: ' + e.message;
+  }
+}
+
+async function optimizarSP() {
+  if (!spActual || !codigoActual) return;
+  document.getElementById('btnOptimizar').disabled = true;
+  document.getElementById('resultadoOptimizacion').style.display = 'none';
+  document.getElementById('aiLoading').style.display = 'block';
+  parametrosCargados = false;
+
+  try {
+    const resp = await fetch('/optimizacion/analizar', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre: spActual, codigo: codigoActual})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    renderOptimizacion(data);
+  } catch(e) {
+    console.error('Error en optimizarSP():', e);
+    document.getElementById('aiLoading').style.display = 'none';
+    document.getElementById('resultadoOptimizacion').style.display = 'block';
+    document.getElementById('listaOptimizaciones').innerHTML =
+      `<div class="alert alert-danger"><i class="fas fa-times-circle mr-2"></i>${e.message || 'Error desconocido al optimizar. Revisa la consola del navegador (F12) para mas detalles, o la consola de Flask para el traceback completo.'}</div>`;
+  } finally {
+    document.getElementById('btnOptimizar').disabled = false;
+  }
+}
+
+function renderOptimizacion(data) {
+  document.getElementById('aiLoading').style.display = 'none';
+  document.getElementById('resultadoOptimizacion').style.display = 'block';
+  resultadoActual = data;
+  document.getElementById('btnExportarOpt').disabled = false;
+
+  document.getElementById('scoreActual').textContent     = data.puntuacion_actual || '-';
+  document.getElementById('scoreOptimizado').textContent = data.puntuacion_optimizada || '-';
+  document.getElementById('mejoraEstimada').textContent  = data.mejora_estimada || '-';
+  document.getElementById('resumenOpt').textContent      = data.resumen || '';
+  document.getElementById('conclusionesOpt').textContent = data.conclusiones || '';
+
+  versionOpt = data.version_optimizada || '';
+  document.getElementById('versionOptimizada').textContent = versionOpt;
+
+  const opts = data.optimizaciones || [];
+  document.getElementById('badgeOpt').textContent = opts.length;
+
+  const catIcons = {
+    INDICES:     {icon:'fa-layer-group', label:'Indices'},
+    REESCRITURA: {icon:'fa-pen',         label:'Reescritura'},
+    ESTRUCTURA:  {icon:'fa-sitemap',     label:'Estructura'},
+    RENDIMIENTO: {icon:'fa-tachometer-alt', label:'Rendimiento'},
+    MEMORIA:     {icon:'fa-memory',      label:'Memoria'}
+  };
+
+  document.getElementById('listaOptimizaciones').innerHTML = opts.length === 0
+    ? `<div class="card"><div class="card-body" style="text-align:center;padding:40px;color:var(--brand-primary)"><i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:10px"></i><strong>El SP ya esta bien optimizado</strong></div></div>`
+    : opts.map(o => {
+        const c = catIcons[o.categoria] || {icon:'fa-wrench', label:o.categoria};
+        return `<div class="opt-card cat-${o.categoria}">
+          <div class="opt-header">
+            <div class="opt-titulo"><i class="fas ${c.icon} mr-2" style="font-size:0.85rem"></i>${o.titulo}</div>
+            <div class="d-flex" style="gap:6px;flex-shrink:0">
+              <span style="font-size:0.65rem;background:rgba(255,255,255,0.05);color:var(--text-muted);padding:2px 8px;border-radius:10px">${c.label}</span>
+              <span class="imp-badge imp-${o.impacto}">${o.impacto}</span>
+            </div>
+          </div>
+          <p class="opt-desc">${o.descripcion}</p>
+          ${(o.codigo_original||o.codigo_mejorado)?`<div class="code-compare">
+            <div><div class="code-compare-label" style="color:#f85149">ORIGINAL</div><div class="code-block-mini">${escHtml(o.codigo_original||'')}</div></div>
+            <div><div class="code-compare-label" style="color:#00c6a7">MEJORADO</div><div class="code-block-mini" style="border-color:rgba(0,198,167,0.2)">${escHtml(o.codigo_mejorado||'')}</div></div>
+          </div>`:''}
+          <div class="beneficio"><i class="fas fa-rocket mr-1"></i>${o.beneficio}</div>
+        </div>`;
+      }).join('');
+
+  const indices = data.indices_sugeridos || [];
+  document.getElementById('badgeIdx').textContent = indices.length;
+  document.getElementById('tablaIndices').innerHTML = indices.length === 0
+    ? `<div style="padding:30px;text-align:center;color:var(--text-muted);font-size:0.82rem">No se sugieren indices adicionales.</div>`
+    : `<table class="indices-table"><thead><tr><th>Tabla</th><th>Columnas</th><th>Tipo</th><th>Razon</th></tr></thead>
+       <tbody>${indices.map(i=>`<tr><td>${i.tabla}</td><td style="font-family:var(--font-mono);color:#a78bfa">${i.columnas}</td><td><span style="background:rgba(139,92,246,0.15);color:#a78bfa;padding:2px 8px;border-radius:8px;font-size:0.72rem">${i.tipo}</span></td><td>${i.razon}</td></tr>`).join('')}</tbody></table>`;
+
+  mostrarTab('tabOptimizaciones', document.querySelector('.opt-tab'));
+}
+
+// ── Benchmark ────────────────────────────────
+async function cargarParametros() {
+  if (parametrosCargados || !spActual) return;
+
+  document.getElementById('paramLoading').style.display = 'block';
+  document.getElementById('paramContainer').innerHTML = '';
+
+  try {
+    const resp = await fetch('/optimizacion/parametros', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre: spActual})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    parametrosSP = data.parametros || [];
+    document.getElementById('paramLoading').style.display = 'none';
+    renderParametros(parametrosSP);
+    parametrosCargados = true;
+
+    const tieneCodigo = versionOpt && versionOpt.length > 10;
+    document.getElementById('btnEjecutarSolo').disabled = false;
+    document.getElementById('btnBenchmark').disabled = !tieneCodigo;
+    if (!tieneCodigo) {
+      document.getElementById('btnBenchmark').title = 'Primero debes generar la version optimizada con la IA';
+    }
+  } catch(e) {
+    console.error('Error en cargarParametros():', e);
+    document.getElementById('paramLoading').style.display = 'none';
+    document.getElementById('paramContainer').innerHTML =
+      `<div class="alert alert-danger mb-0"><i class="fas fa-times-circle mr-2"></i>Error al obtener parametros: ${e.message || 'error desconocido, revisa la consola (F12)'}</div>`;
+  }
+}
+
+function renderParametros(params) {
+  if (params.length === 0) {
+    document.getElementById('paramContainer').innerHTML =
+      `<div style="padding:12px;background:rgba(0,198,167,0.08);border:1px solid rgba(0,198,167,0.2);border-radius:8px;font-size:0.82rem;color:#00c6a7">
+         <i class="fas fa-info-circle mr-2"></i>Este SP no tiene parametros de entrada.
+       </div>`;
+    return;
+  }
+
+  const html = `
+    <div style="margin-bottom:12px;font-size:0.78rem;color:var(--text-muted)">
+      <i class="fas fa-sliders-h mr-1"></i> ${params.length} parametro(s) detectado(s) automaticamente:
+    </div>
+    <div class="param-row">
+      ${params.map(p => `
+        <div>
+          <label class="param-label">
+            ${p.nombre} <span class="param-tipo">${p.tipo}</span>
+          </label>
+          <input type="text" class="param-input" id="param_${p.nombre}"
+                 placeholder="Valor para ${p.nombre}" autocomplete="off">
+        </div>
+      `).join('')}
+    </div>`;
+  document.getElementById('paramContainer').innerHTML = html;
+}
+
+function obtenerValoresParametros() {
+  const vals = {};
+  parametrosSP.forEach(p => {
+    const el = document.getElementById('param_' + p.nombre);
+    vals[p.nombre] = el ? el.value : '';
+  });
+  return vals;
+}
+
+async function ejecutarSolo() {
+  const params = obtenerValoresParametros();
+  document.getElementById('btnEjecutarSolo').disabled = true;
+  document.getElementById('benchLoading').style.display = 'block';
+  document.getElementById('resultadoEjecucion').style.display = 'none';
+  document.getElementById('resultadoBenchmark').style.display = 'none';
+
+  try {
+    const resp = await fetch('/optimizacion/ejecutar', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre: spActual, parametros: params})
+    });
+    const data = await resp.json();
+    document.getElementById('benchLoading').style.display = 'none';
+
+    if (data.error) {
+      document.getElementById('contenidoEjecucion').innerHTML =
+        `<div class="alert alert-danger mb-0"><i class="fas fa-times-circle mr-2"></i>${data.error}</div>`;
+    } else {
+      document.getElementById('contenidoEjecucion').innerHTML = `
+        <div class="d-flex" style="gap:16px">
+          <div style="text-align:center;padding:16px 24px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.3);border-radius:12px">
+            <div style="font-family:var(--font-mono);font-size:2rem;font-weight:700;color:#a78bfa">${data.tiempo_ms}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em">ms de ejecucion</div>
+          </div>
+          <div style="align-self:center">
+            <div style="font-size:0.82rem;color:var(--text-muted)">Consulta ejecutada: <code style="color:#a78bfa">${escHtml(data.sql)}</code></div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">Filas afectadas: <strong style="color:var(--text-primary)">${data.filas_afectadas}</strong></div>
+          </div>
+        </div>`;
+    }
+    document.getElementById('resultadoEjecucion').style.display = 'block';
+  } catch(e) {
+    console.error('Error en ejecutarSolo():', e);
+    document.getElementById('benchLoading').style.display = 'none';
+    document.getElementById('contenidoEjecucion').innerHTML =
+      `<div class="alert alert-danger mb-0"><i class="fas fa-times-circle mr-2"></i>${e.message || 'error desconocido, revisa la consola (F12)'}</div>`;
+    document.getElementById('resultadoEjecucion').style.display = 'block';
+  } finally {
+    document.getElementById('btnEjecutarSolo').disabled = false;
+  }
+}
+
+async function ejecutarBenchmark() {
+  const params = obtenerValoresParametros();
+  const iteraciones = parseInt(document.getElementById('selectIteraciones').value);
+
+  document.getElementById('btnBenchmark').disabled = true;
+  document.getElementById('benchLoading').style.display = 'block';
+  document.getElementById('resultadoBenchmark').style.display = 'none';
+  document.getElementById('resultadoEjecucion').style.display = 'none';
+
+  try {
+    const resp = await fetch('/optimizacion/benchmark', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({nombre: spActual, parametros: params, version_optimizada: versionOpt, iteraciones})
+    });
+    const data = await resp.json();
+    document.getElementById('benchLoading').style.display = 'none';
+
+    if (data.error) throw new Error(data.error);
+    renderBenchmark(data);
+  } catch(e) {
+    console.error('Error en ejecutarBenchmark():', e);
+    document.getElementById('benchLoading').style.display = 'none';
+    document.getElementById('resultadoBenchmark').style.display = 'block';
+    document.getElementById('resultadoBenchmark').innerHTML =
+      `<div class="alert alert-danger"><i class="fas fa-times-circle mr-2"></i>${e.message || 'Error desconocido al ejecutar el benchmark. Revisa la consola del navegador (F12) o la consola de Flask.'}</div>`;
+  } finally {
+    document.getElementById('btnBenchmark').disabled = false;
+  }
+}
+
+function renderBenchmark(data) {
+  benchmarkActual = data;  // ← debe ser la PRIMERA línea
+  document.getElementById('resultadoBenchmark').style.display = 'block';
+
+  const orig = data.promedio_original;
+  const opt  = data.promedio_optimizado;
+  const diff = data.diferencia_pct;
+  const ganancia = data.ganancia;
+
+  // Barras proporcionales
+  const maxVal = Math.max(orig, opt, 1);
+  document.getElementById('barOrig').style.width = Math.max((orig/maxVal)*100, 8) + '%';
+  document.getElementById('barOpt').style.width  = Math.max((opt/maxVal)*100,  8) + '%';
+  document.getElementById('labelOrig').textContent = orig + ' ms';
+  document.getElementById('labelOpt').textContent  = opt  + ' ms';
+
+  document.getElementById('valOrig').textContent = orig;
+  document.getElementById('valOpt').textContent  = opt;
+  document.getElementById('valDiff').textContent = (diff > 0 ? '+' : '') + diff + '%';
+
+  // Cajas winner/loser
+  const boxOrig = document.getElementById('boxOrig');
+  const boxOpt  = document.getElementById('boxOpt');
+  boxOrig.className = 'bench-result-box ' + (ganancia ? 'bench-loser' : 'bench-winner');
+  boxOpt.className  = 'bench-result-box ' + (ganancia ? 'bench-winner' : 'bench-loser');
+  document.getElementById('valOrig').style.color = ganancia ? '#f85149' : '#00c6a7';
+  document.getElementById('valOpt').style.color  = ganancia ? '#00c6a7' : '#f85149';
+
+  const vrd = document.getElementById('veredicto');
+  if (diff > 0) {
+    vrd.innerHTML = `<span style="color:#00c6a7"><i class="fas fa-arrow-up mr-1"></i>${diff}% mas rapido</span>`;
+  } else if (diff < 0) {
+    vrd.innerHTML = `<span style="color:#f85149"><i class="fas fa-arrow-down mr-1"></i>${Math.abs(diff)}% mas lento</span>`;
+  } else {
+    vrd.innerHTML = `<span style="color:#ffd700">Sin diferencia significativa</span>`;
+  }
+
+  // Puntos iteraciones
+  const mkDots = (tiempos, cls) => tiempos.map((t,i) =>
+    `<div class="iter-dot ${cls}" title="Iteracion ${i+1}: ${t}ms">${i+1}</div>`
+  ).join('');
+  document.getElementById('dotsOrig').innerHTML = mkDots(data.tiempos_original, 'iter-orig');
+  document.getElementById('dotsOpt').innerHTML  = mkDots(data.tiempos_optimizado, 'iter-opt');
+
+  // Tabla detalle
+  let filas = '';
+  for (let i = 0; i < data.iteraciones; i++) {
+    const to = data.tiempos_original[i]   || '-';
+    const top = data.tiempos_optimizado[i] || '-';
+    const dif = (typeof to === 'number' && typeof top === 'number') ? (to - top).toFixed(3) : '-';
+    const col = dif > 0 ? '#00c6a7' : dif < 0 ? '#f85149' : 'var(--text-muted)';
+    filas += `<tr>
+      <td style="font-family:var(--font-mono);color:var(--text-muted)">${i+1}</td>
+      <td style="font-family:var(--font-mono);color:#f85149">${to} ms</td>
+      <td style="font-family:var(--font-mono);color:#00c6a7">${top} ms</td>
+      <td style="font-family:var(--font-mono);color:${col}">${dif > 0 ? '+' : ''}${dif} ms</td>
+    </tr>`;
+  }
+  filas += `<tr style="border-top:2px solid var(--card-border)">
+    <td style="color:var(--text-muted);font-weight:600">Promedio</td>
+    <td style="font-family:var(--font-mono);color:#f85149;font-weight:700">${orig} ms</td>
+    <td style="font-family:var(--font-mono);color:#00c6a7;font-weight:700">${opt} ms</td>
+    <td style="font-family:var(--font-mono);color:#a78bfa;font-weight:700">${diff > 0 ? '+' : ''}${diff}%</td>
+  </tr>`;
+
+  document.getElementById('tablaIteraciones').innerHTML =
+    `<table style="width:100%;font-size:0.8rem;border-collapse:collapse">
+      <thead><tr style="font-size:0.68rem;letter-spacing:0.08em;text-transform:uppercase">
+        <th style="padding:6px 10px;color:var(--text-muted);border-bottom:1px solid var(--card-border)">Iter.</th>
+        <th style="padding:6px 10px;color:#f85149;border-bottom:1px solid var(--card-border)">Original</th>
+        <th style="padding:6px 10px;color:#00c6a7;border-bottom:1px solid var(--card-border)">Optimizado</th>
+        <th style="padding:6px 10px;color:#a78bfa;border-bottom:1px solid var(--card-border)">Diferencia</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+    </table>`;
+
+  // Metricas SQL Server
+  const metDiv = document.getElementById('metricasSQLServer');
+  if (metDiv) {
+    if (data.cpu_original !== undefined || data.lecturas_original !== undefined) {
+      metDiv.style.display = '';
+      document.getElementById('metCpuOrig').textContent  = (data.cpu_original  || 0) + ' ms';
+      document.getElementById('metCpuOpt').textContent   = (data.cpu_optimizado || 0) + ' ms';
+      const dCpu = data.diff_cpu_pct || 0;
+      const elCpu = document.getElementById('metCpuDiff');
+      elCpu.textContent = (dCpu > 0 ? '+' : '') + dCpu + '%';
+      elCpu.className   = 'metric-diff ' + (dCpu >= 0 ? 'metric-ganancia' : 'metric-perdida');
+
+      document.getElementById('metLectOrig').textContent = (data.lecturas_original  || 0);
+      document.getElementById('metLectOpt').textContent  = (data.lecturas_optimizado || 0);
+      const dLect = data.diff_lect_pct || 0;
+      const elLect = document.getElementById('metLectDiff');
+      elLect.textContent = (dLect > 0 ? '+' : '') + dLect + '%';
+      elLect.className   = 'metric-diff ' + (dLect >= 0 ? 'metric-ganancia' : 'metric-perdida');
+
+      document.getElementById('metFisOrig').textContent = (data.fisicas_original  || 0);
+      document.getElementById('metFisOpt').textContent  = (data.fisicas_optimizado || 0);
+
+      const cardMem = document.getElementById('cardMemoria');
+      const avisoMem = document.getElementById('avisoMemoriaNoSoportada');
+      if (data.memoria_soportada === false) {
+        cardMem.style.display = 'none';
+        avisoMem.style.display = 'block';
+      } else {
+        cardMem.style.display = '';
+        avisoMem.style.display = 'none';
+        document.getElementById('metMemOrig').textContent = (data.memoria_original  || 0) + ' KB';
+        document.getElementById('metMemOpt').textContent  = (data.memoria_optimizado || 0) + ' KB';
+        const dMem = data.diff_mem_pct || 0;
+        const elMem = document.getElementById('metMemDiff');
+        elMem.textContent = (dMem > 0 ? '+' : '') + dMem + '%';
+        elMem.className   = 'metric-diff ' + (dMem >= 0 ? 'metric-ganancia' : 'metric-perdida');
+      }
+    } else {
+      metDiv.style.display = 'none';
+    }
+  }
+}
+
+function mostrarTab(tabId, btn) {
+  document.querySelectorAll('.tab-content-opt').forEach(t => t.style.display = 'none');
+  document.querySelectorAll('.opt-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).style.display = 'block';
+  if (btn) btn.classList.add('active');
+}
+
+function copiarCodigo() {
+  navigator.clipboard.writeText(versionOpt).then(() => {
+    const btn = document.querySelector('[onclick="copiarCodigo()"]');
+    btn.innerHTML = '<i class="fas fa-check mr-1"></i>Copiado';
+    setTimeout(() => { btn.innerHTML = '<i class="fas fa-copy mr-1"></i>Copiar'; }, 2000);
+  });
+}
+
+let resultadoActual = null;
+let benchmarkActual = null;
+
+function exportarOptPDF() {
+  if (!resultadoActual || !spActual) return;
+  fetch('/exportar/optimizacion', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ sp_name: spActual, resultado: resultadoActual, benchmark: benchmarkActual })
+  })
+  .then(r => r.json())
+  .then(data => {
+    const win = window.open('', '_blank');
+    win.document.write(data.html);
+    win.document.close();
+    setTimeout(() => win.print(), 800);
+  })
+  .catch(e => alert('Error al exportar: ' + e.message));
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}DB System{% endblock %} | Panel de Control</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- AdminLTE & Bootstrap -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+
+  <style>
+    :root {
+      --brand-primary:   #00c6a7;
+      --brand-dark:      #007a66;
+      --brand-accent:    #ff6b35;
+      --sidebar-bg:      #0d1117;
+      --sidebar-hover:   #161b22;
+      --sidebar-active:  #00c6a7;
+      --body-bg:         #0d1117;
+      --card-bg:         #161b22;
+      --card-border:     #21262d;
+      --text-primary:    #e6edf3;
+      --text-muted:      #7d8590;
+      --font-ui:         'Sora', sans-serif;
+      --font-mono:       'JetBrains Mono', monospace;
+    }
+
+    /* ── Global ── */
+    body, .wrapper { background: var(--body-bg) !important; font-family: var(--font-ui); color: var(--text-primary); }
+
+    /* ── Navbar ── */
+    .main-header.navbar {
+      background: #161b22 !important;
+      border-bottom: 1px solid var(--card-border);
+      backdrop-filter: blur(8px);
+    }
+    .main-header .navbar-brand {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--brand-primary) !important;
+      letter-spacing: 0.05em;
+    }
+    .main-header .nav-link { color: var(--text-muted) !important; }
+    .main-header .nav-link:hover { color: var(--text-primary) !important; }
+
+    /* ── Sidebar ── */
+    .main-sidebar {
+      background: var(--sidebar-bg) !important;
+      border-right: 1px solid var(--card-border);
+    }
+    .sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link {
+      color: var(--text-muted) !important;
+      border-radius: 8px;
+      margin: 2px 8px;
+      transition: all 0.2s ease;
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+    .sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link:hover {
+      background: var(--sidebar-hover) !important;
+      color: var(--text-primary) !important;
+    }
+    .sidebar-dark-primary .nav-sidebar > .nav-item.menu-open > .nav-link,
+    .sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active {
+      background: linear-gradient(135deg, rgba(0,198,167,0.15), rgba(0,198,167,0.05)) !important;
+      color: var(--brand-primary) !important;
+      border-left: 3px solid var(--brand-primary);
+    }
+    .nav-sidebar .nav-icon { width: 1.2rem; text-align: center; margin-right: 8px; }
+    .brand-link {
+      background: var(--sidebar-bg) !important;
+      border-bottom: 1px solid var(--card-border) !important;
+      padding: 16px 20px !important;
+    }
+    .brand-link .brand-text {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--brand-primary) !important;
+    }
+    .brand-link .brand-text span { color: var(--text-muted); font-weight: 300; }
+
+    /* Logo marca */
+    .brand-logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--brand-primary), var(--brand-dark));
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      color: #0d1117;
+      font-weight: 700;
+      margin-right: 10px;
+    }
+
+    /* Separadores de menú */
+    .nav-header {
+      color: var(--text-muted) !important;
+      font-size: 0.65rem !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.12em !important;
+      text-transform: uppercase !important;
+      padding: 16px 20px 6px !important;
+    }
+
+    /* ── Contenido ── */
+    .content-wrapper { background: var(--body-bg) !important; }
+    .content-header { padding: 20px 24px 0; }
+    .content-header h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .breadcrumb { background: transparent !important; }
+    .breadcrumb-item a, .breadcrumb-item.active { color: var(--text-muted) !important; font-size: 0.8rem; }
+    .breadcrumb-item + .breadcrumb-item::before { color: var(--text-muted); }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card-bg) !important;
+      border: 1px solid var(--card-border) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4) !important;
+    }
+    .card-header {
+      background: transparent !important;
+      border-bottom: 1px solid var(--card-border) !important;
+      padding: 16px 20px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .card-body { padding: 20px; }
+
+    /* ── Info-box / Stats ── */
+    .info-box {
+      background: var(--card-bg) !important;
+      border: 1px solid var(--card-border) !important;
+      border-radius: 12px !important;
+      box-shadow: none !important;
+      min-height: 80px;
+    }
+    .info-box-icon {
+      border-radius: 12px 0 0 12px !important;
+      width: 70px !important;
+      font-size: 1.4rem !important;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .info-box-text { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .info-box-number { font-family: var(--font-mono); font-size: 1.4rem; color: var(--text-primary); font-weight: 600; }
+
+    /* ── Alertas flash ── */
+    .alert { border-radius: 8px; border: none; font-size: 0.875rem; }
+    .alert-success { background: rgba(0,198,167,0.15); color: #00c6a7; }
+    .alert-warning { background: rgba(255,107,53,0.15); color: #ff6b35; }
+    .alert-danger  { background: rgba(220,53,69,0.15);  color: #f85149; }
+    .alert-info    { background: rgba(56,139,253,0.15); color: #58a6ff; }
+
+    /* ── Badge conexión activa ── */
+    .badge-connection {
+      background: rgba(0,198,167,0.15);
+      color: var(--brand-primary);
+      border: 1px solid rgba(0,198,167,0.3);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+    }
+    .dot-active {
+      width: 8px; height: 8px;
+      background: var(--brand-primary);
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(0,198,167,0.4); }
+      50%      { opacity:0.8; box-shadow: 0 0 0 6px rgba(0,198,167,0); }
+    }
+
+    /* ── Botones ── */
+    .btn-primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #0d1117; font-weight: 600; }
+    .btn-primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); color: #fff; }
+    .btn-outline-primary { border-color: var(--brand-primary); color: var(--brand-primary); }
+    .btn-outline-primary:hover { background: var(--brand-primary); color: #0d1117; }
+
+    /* ── Forms ── */
+    .form-control, .custom-select {
+      background: #0d1117 !important;
+      border: 1px solid var(--card-border) !important;
+      color: var(--text-primary) !important;
+      border-radius: 8px !important;
+    }
+    .form-control:focus, .custom-select:focus {
+      border-color: var(--brand-primary) !important;
+      box-shadow: 0 0 0 3px rgba(0,198,167,0.15) !important;
+    }
+    .form-control::placeholder { color: var(--text-muted) !important; }
+    label { color: var(--text-muted); font-size: 0.8rem; font-weight: 500; letter-spacing: 0.04em; }
+
+    /* ── Footer ── */
+    .main-footer {
+      background: #161b22 !important;
+      border-top: 1px solid var(--card-border) !important;
+      color: var(--text-muted) !important;
+      font-size: 0.78rem;
+    }
+
+    /* ── Modal confirmacion ── */
+  .modal-confirm-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 9999; opacity: 0; transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .modal-confirm-overlay.show { opacity: 1; pointer-events: all; }
+  .modal-confirm-box {
+    background: #161b22; border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 28px 32px; min-width: 340px; max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    transform: scale(0.95) translateY(-10px); transition: transform 0.2s;
+  }
+  .modal-confirm-overlay.show .modal-confirm-box { transform: scale(1) translateY(0); }
+  .modal-confirm-icon {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin: 0 auto 16px;
+  }
+  .modal-confirm-title {
+    font-size: 1rem; font-weight: 700; color: var(--text-primary);
+    text-align: center; margin-bottom: 8px;
+  }
+  .modal-confirm-msg {
+    font-size: 0.85rem; color: var(--text-muted);
+    text-align: center; margin-bottom: 24px; line-height: 1.5;
+  }
+  .modal-confirm-btns { display: flex; gap: 10px; }
+  .modal-confirm-btns button { flex: 1; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; cursor: pointer; transition: all 0.15s; border: none; }
+  .btn-modal-cancel { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid var(--card-border) !important; }
+  .btn-modal-cancel:hover { background: rgba(255,255,255,0.1); color: var(--text-primary); }
+  .btn-modal-confirm-danger { background: linear-gradient(135deg,#f85149,#c0392b); color: #fff; }
+  .btn-modal-confirm-danger:hover { opacity: 0.9; }
+  .btn-modal-confirm-warning { background: linear-gradient(135deg,#ffa735,#e67e22); color: #0d1117; }
+  .btn-modal-confirm-warning:hover { opacity: 0.9; }
+
+  /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--sidebar-bg); }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+    /* ── Sidebar user panel ── */
+    .user-panel { border-bottom: 1px solid var(--card-border) !important; padding: 12px 16px; }
+    .user-panel .info a { color: var(--text-primary) !important; font-size: 0.85rem; font-weight: 600; }
+    .user-panel .info p { color: var(--brand-primary) !important; font-size: 0.72rem; font-family: var(--font-mono); }
+
+    /* Página coming-soon placeholder */
+    .placeholder-section {
+      min-height: 60vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+      color: var(--text-muted);
+    }
+    .placeholder-section .icon-big { font-size: 4rem; margin-bottom: 16px; opacity: 0.3; }
+    .placeholder-section h3 { font-size: 1.2rem; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+    .placeholder-section p { font-size: 0.875rem; max-width: 420px; }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="hold-transition sidebar-mini layout-fixed sidebar-dark-primary">
+<div class="wrapper">
+
+  <!-- ══════════ NAVBAR ══════════ -->
+  <nav class="main-header navbar navbar-expand navbar-dark">
+    <ul class="navbar-nav">
+      <li class="nav-item">
+        <a class="nav-link" data-widget="pushmenu" href="#" role="button">
+          <i class="fas fa-bars"></i>
+        </a>
+      </li>
+    </ul>
+
+    <!-- Conexión activa badge -->
+    <ul class="navbar-nav ml-auto mr-3">
+      {% if active_connection %}
+      <li class="nav-item d-flex align-items-center">
+        <span class="badge-connection">
+          <span class="dot-active"></span>
+          {{ active_connection.nombre }} &mdash;
+          <strong>{{ active_connection.motor }}</strong>
+          &bull; {{ active_connection.base_datos }}
+        </span>
+      </li>
+      {% else %}
+      <li class="nav-item d-flex align-items-center">
+        <span class="badge-connection" style="border-color:rgba(255,107,53,0.3);color:#ff6b35;background:rgba(255,107,53,0.1)">
+          <i class="fas fa-unlink mr-1" style="font-size:0.7rem"></i> Sin conexión activa
+        </span>
+      </li>
+      {% endif %}
+      <li class="nav-item">
+        <a class="nav-link" href="#" title="Notificaciones">
+          <i class="far fa-bell"></i>
+        </a>
+      </li>
+      <li class="nav-item dropdown">
+        <a class="nav-link" data-toggle="dropdown" href="#" title="Cuenta">
+          <i class="far fa-user-circle mr-1"></i>{{ session.get('usuario', '') }}
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" style="background:var(--card-bg);border:1px solid var(--card-border)">
+          <a class="dropdown-item" href="{{ url_for('cambiar_password') }}" style="color:var(--text-primary)">
+            <i class="fas fa-key mr-2"></i>Cambiar contraseña
+          </a>
+          <div class="dropdown-divider" style="border-color:var(--card-border)"></div>
+          <a class="dropdown-item" href="{{ url_for('logout') }}" style="color:#f85149">
+            <i class="fas fa-sign-out-alt mr-2"></i>Cerrar sesión
+          </a>
+        </div>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- ══════════ SIDEBAR ══════════ -->
+  <aside class="main-sidebar sidebar-dark-primary elevation-0">
+    <a href="{{ url_for('dashboard') }}" class="brand-link">
+      <span class="brand-logo-icon">DB</span>
+      <span class="brand-text">db<span>system</span></span>
+    </a>
+
+    <div class="sidebar">
+      <!-- User Panel -->
+      <div class="user-panel mt-3 pb-3 mb-3 d-flex">
+        <div class="image">
+          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--brand-primary),var(--brand-dark));display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:700;color:#0d1117;">
+            <i class="fas fa-database"></i>
+          </div>
+        </div>
+        <div class="info">
+          <a href="#">Administrador</a>
+          <p>DB System v1.0</p>
+        </div>
+      </div>
+
+      <!-- Menú de navegación -->
+      <nav class="mt-2">
+        <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
+
+          <li class="nav-header">Principal</li>
+
+          <li class="nav-item">
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if page == 'dashboard' %}active{% endif %}">
+              <i class="nav-icon fas fa-tachometer-alt"></i>
+              <p>Dashboard</p>
+            </a>
+          </li>
+
+          <li class="nav-header">Herramientas</li>
+
+          <!-- Configuración de Conexión -->
+          <li class="nav-item">
+            <a href="{{ url_for('configuracion') }}" class="nav-link {% if page == 'configuracion' %}active{% endif %}">
+              <i class="nav-icon fas fa-plug"></i>
+              <p>
+                Configuración de Conexión
+                {% if active_connection %}
+                <span class="right badge badge-sm" style="background:var(--brand-primary);color:#0d1117;font-size:0.6rem;border-radius:10px;">●</span>
+                {% endif %}
+              </p>
+            </a>
+          </li>
+
+          <!-- Detección de Anomalías -->
+          <li class="nav-item">
+            <a href="{{ url_for('anomalias') }}" class="nav-link {% if page == 'anomalias' %}active{% endif %}">
+              <i class="nav-icon fas fa-shield-virus"></i>
+              <p>Detección de Anomalías</p>
+            </a>
+          </li>
+
+          <!-- Optimización SQL -->
+          <li class="nav-item">
+            <a href="{{ url_for('optimizacion') }}" class="nav-link {% if page == 'optimizacion' %}active{% endif %}">
+              <i class="nav-icon fas fa-bolt"></i>
+              <p>Optimización SQL</p>
+            </a>
+          </li>
+
+          <!-- Vistas y Funciones -->
+          <li class="nav-item">
+            <a href="/vistas-funciones" class="nav-link {% if page == 'vistas_funciones' %}active{% endif %}">
+              <i class="nav-icon fas fa-eye"></i>
+              <p>Vistas y Funciones</p>
+            </a>
+          </li>
+
+          <!-- Evaluación de Métricas -->
+          <li class="nav-item">
+            <a href="{{ url_for('evaluacion') }}" class="nav-link {% if page == 'evaluacion' %}active{% endif %}">
+              <i class="nav-icon fas fa-flask"></i>
+              <p>Evaluación de Métricas</p>
+            </a>
+          </li>
+
+          <li class="nav-header">Sistema</li>
+
+          <li class="nav-item">
+            <a href="/historial" class="nav-link {% if page == 'historial' %}active{% endif %}">
+              <i class="nav-icon fas fa-history"></i>
+              <p>Historial de Analisis</p>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a href="#" class="nav-link">
+              <i class="nav-icon fas fa-cog"></i>
+              <p>Ajustes</p>
+            </a>
+          </li>
+
+        </ul>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- ══════════ CONTENIDO ══════════ -->
+  <div class="content-wrapper">
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- ══════════ FOOTER ══════════ -->
+  <footer class="main-footer">
+    <strong>DB System</strong> &copy; 2025 &mdash;
+    Motor activo:
+    {% if active_connection %}
+      <span style="color:var(--brand-primary);font-family:var(--font-mono)">
+        {{ active_connection.motor }} / {{ active_connection.base_datos }}
+      </span>
+    {% else %}
+      <span style="color:#ff6b35;">ninguno</span>
+    {% endif %}
+    <div class="float-right d-none d-sm-inline-block">
+      <b>v1.0.0</b>
+    </div>
+  </footer>
+
+<!-- ══ MODAL CONFIRMACION GLOBAL ══ -->
+<div class="modal-confirm-overlay" id="modalConfirm">
+  <div class="modal-confirm-box">
+    <div class="modal-confirm-icon" id="modalIcon">
+      <i class="fas fa-exclamation-triangle"></i>
+    </div>
+    <div class="modal-confirm-title" id="modalTitle">¿Confirmar accion?</div>
+    <div class="modal-confirm-msg"   id="modalMsg">Esta accion no se puede deshacer.</div>
+    <div class="modal-confirm-btns">
+      <button class="btn-modal-cancel"          onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-modal-confirm-danger"  id="modalBtnOk" onclick="confirmarModal()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /.wrapper -->
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+<!-- Auto-cerrar alertas -->
+<script>
+  setTimeout(() => { $('.alert').fadeOut(400); }, 4000);
+</script>
+
+{% block extra_scripts %}{% endblock %}
+
+<!-- Modal JS global -->
+<script>
+let _modalCallback = null;
+
+function mostrarModal(opciones) {
+  const { titulo, mensaje, tipo, btnTexto, callback } = opciones;
+  _modalCallback = callback;
+  document.getElementById('modalTitle').textContent   = titulo  || 'Confirmar';
+  document.getElementById('modalMsg').textContent     = mensaje || 'Esta accion no se puede deshacer.';
+  document.getElementById('modalBtnOk').textContent   = btnTexto || 'Confirmar';
+
+  const icon  = document.getElementById('modalIcon');
+  const btn   = document.getElementById('modalBtnOk');
+  if (tipo === 'danger') {
+    icon.style.background = 'rgba(248,81,73,0.15)';
+    icon.style.color      = '#f85149';
+    icon.innerHTML        = '<i class="fas fa-trash"></i>';
+    btn.className         = 'btn-modal-confirm-danger';
+  } else if (tipo === 'warning') {
+    icon.style.background = 'rgba(255,167,53,0.15)';
+    icon.style.color      = '#ffa735';
+    icon.innerHTML        = '<i class="fas fa-exclamation-triangle"></i>';
+    btn.className         = 'btn-modal-confirm-warning';
+  } else {
+    icon.style.background = 'rgba(0,198,167,0.15)';
+    icon.style.color      = '#00c6a7';
+    icon.innerHTML        = '<i class="fas fa-check-circle"></i>';
+    btn.className         = 'btn-modal-confirm-danger';
+  }
+
+  document.getElementById('modalConfirm').classList.add('show');
+}
+
+function cerrarModal() {
+  document.getElementById('modalConfirm').classList.remove('show');
+  _modalCallback = null;
+}
+
+function confirmarModal() {
+  const cb = _modalCallback;
+  cerrarModal();
+  if (cb) setTimeout(cb, 50);
+}
+
+// Cerrar al hacer clic fuera
+document.getElementById('modalConfirm').addEventListener('click', function(e) {
+  if (e.target === this) cerrarModal();
+});
+// Cerrar con Escape
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') cerrarModal();
+});
+</script>
+</body>
+</html>

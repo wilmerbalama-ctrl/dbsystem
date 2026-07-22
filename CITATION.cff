@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "Si utiliza este software, por favor citelo usando los siguientes metadatos."
+type: software
+title: "DB System: Analisis Inteligente de Bases de Datos con IA para Deteccion de Anomalias y Optimizacion de Consultas SQL"
+version: 1.0.0
+date-released: "2026-07-07"
+repository-code: "https://github.com/<tu-usuario>/dbsystem"
+license: MIT
+authors:
+  - family-names: "Completar apellido"
+    given-names: "Completar nombre"
+    affiliation: "Completar universidad / institucion"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+keywords:
+  - deteccion de anomalias
+  - optimizacion de consultas SQL
+  - modelos de lenguaje de gran escala
+  - SQL Server
+  - benchmarking de bases de datos
+  - metricas de clasificacion
+abstract: >
+  DB System es una aplicacion web que utiliza la API de Claude (Anthropic) para
+  analizar bases de datos SQL Server, MySQL y PostgreSQL. Incluye deteccion de
+  anomalias en stored procedures, optimizacion de consultas con benchmark real
+  (tiempo, CPU, lecturas logicas/fisicas) y un modulo de evaluacion cientifica
+  del modelo mediante Accuracy, Precision, Recall y F1-Score.
+
+# Si el articulo cientifico ya fue publicado, agregar aqui la referencia:
+# preferred-citation:
+#   type: article
+#   title: "Titulo del articulo"
+#   authors:
+#     - family-names: "Completar apellido"
+#       given-names: "Completar nombre"
+#   journal: "Nombre de la revista"
+#   year: 2026
+#   doi: "10.xxxx/xxxxxxx"

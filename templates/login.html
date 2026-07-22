@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión | DB System</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    :root {
+      --brand-primary: #00c6a7;
+      --brand-dark:    #007a66;
+      --body-bg:       #0d1117;
+      --card-bg:       #161b22;
+      --card-border:   #21262d;
+      --text-primary:  #e6edf3;
+      --text-muted:    #7d8590;
+      --font-ui:       'Sora', sans-serif;
+      --font-mono:     'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--body-bg);
+      font-family: var(--font-ui);
+      color: var(--text-primary);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    .login-logo {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .login-logo i {
+      font-size: 2.2rem;
+      color: var(--brand-primary);
+    }
+    .login-logo h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin: 10px 0 2px;
+      color: var(--text-primary);
+    }
+    .login-logo p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+    label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .form-control {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      margin-bottom: 18px;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 3px rgba(0,198,167,0.15);
+    }
+    .btn-login {
+      width: 100%;
+      background: linear-gradient(135deg, var(--brand-primary), var(--brand-dark));
+      border: none;
+      color: #0d1117;
+      font-weight: 700;
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .btn-login:hover { filter: brightness(1.05); }
+    .alert {
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      margin-bottom: 16px;
+    }
+    .alert-danger  { background: rgba(220,53,69,0.15); color: #f85149; border: 1px solid rgba(220,53,69,0.3); }
+    .alert-warning { background: rgba(255,167,53,0.15); color: #ffa735; border: 1px solid rgba(255,167,53,0.3); }
+    .alert-success { background: rgba(0,198,167,0.15); color: var(--brand-primary); border: 1px solid rgba(0,198,167,0.3); }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-logo">
+      <i class="fas fa-database"></i>
+      <h1>DB System</h1>
+      <p>Análisis inteligente de bases de datos con IA</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}{% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('login') }}">
+      <label>Usuario</label>
+      <input type="text" name="usuario" class="form-control" autofocus required>
+
+      <label>Contraseña</label>
+      <input type="password" name="password" class="form-control" required>
+
+      <button type="submit" class="btn-login"><i class="fas fa-sign-in-alt mr-1"></i> Iniciar sesión</button>
+    </form>
+  </div>
+</body>
+</html>

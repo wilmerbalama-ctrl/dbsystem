@@ -1,0 +1,520 @@
+{% extends "base.html" %}
+{% block title %}Evaluación de Métricas{% endblock %}
+
+{% block extra_head %}
+<style>
+  .stat-box{border-radius:12px;padding:16px 20px;text-align:center;border:1px solid var(--card-border);background:var(--card-bg)}
+  .stat-num{font-family:var(--font-mono);font-size:2rem;font-weight:700;line-height:1}
+  .stat-lbl{font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px}
+
+  .metric-card{
+    border-radius:12px;padding:18px 16px;text-align:center;
+    border:1px solid var(--card-border);background:var(--card-bg);
+  }
+  .metric-val{font-family:var(--font-mono);font-size:2rem;font-weight:700;line-height:1}
+  .metric-lbl{font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-top:6px}
+  .metric-formula{font-size:0.66rem;color:var(--text-muted);font-family:var(--font-mono);margin-top:4px;opacity:0.7}
+
+  .conf-cell{border-radius:10px;padding:16px;text-align:center}
+  .conf-num{font-family:var(--font-mono);font-size:1.6rem;font-weight:700}
+  .conf-lbl{font-size:0.7rem;margin-top:2px}
+  .conf-tp,.conf-tn{background:rgba(0,198,167,0.1);border:1px solid rgba(0,198,167,0.25)}
+  .conf-tp .conf-num,.conf-tn .conf-num{color:#00c6a7}
+  .conf-fp,.conf-fn{background:rgba(248,81,73,0.1);border:1px solid rgba(248,81,73,0.25)}
+  .conf-fp .conf-num,.conf-fn .conf-num{color:#f85149}
+
+  .caso-row{border-bottom:1px solid var(--card-border);padding:10px 4px;font-size:0.82rem}
+  .caso-row:last-child{border-bottom:none}
+  .tag-real,.tag-pred{font-size:0.68rem;font-weight:700;padding:2px 9px;border-radius:10px}
+  .tag-si{background:rgba(255,107,53,0.15);color:#ff6b35}
+  .tag-no{background:rgba(0,198,167,0.15);color:#00c6a7}
+  .res-badge{font-size:0.66rem;font-weight:700;padding:2px 8px;border-radius:8px;letter-spacing:0.05em}
+  .res-TP,.res-TN{background:rgba(0,198,167,0.18);color:#00c6a7}
+  .res-FP,.res-FN{background:rgba(248,81,73,0.18);color:#f85149}
+  .res-ERROR{background:rgba(125,133,144,0.18);color:#7d8590}
+
+  #panelAgregar{display:none}
+  #panelResultados{display:none}
+  #evalLoading{display:none;text-align:center;padding:40px 20px}
+  .ai-spinner{width:48px;height:48px;border:3px solid rgba(0,198,167,0.2);border-top-color:var(--brand-primary);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 16px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .dataset-table th{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);border-bottom:1px solid var(--card-border);padding:8px}
+  .dataset-table td{font-size:0.82rem;padding:8px;border-bottom:1px solid var(--card-border);vertical-align:middle}
+
+  .btn-etiqueta{
+    flex:1; padding:12px 10px; border-radius:8px; font-size:0.8rem; font-weight:600;
+    border:2px solid var(--card-border); background:#0d1117; color:var(--text-muted);
+    cursor:pointer; transition:all 0.15s;
+  }
+  .btn-etiqueta:hover{ border-color:rgba(255,255,255,0.2); color:var(--text-primary); }
+  .btn-etiqueta.activo-si{ border-color:#ff6b35; background:rgba(255,107,53,0.15); color:#ff6b35; }
+  .btn-etiqueta.activo-no{ border-color:#00c6a7; background:rgba(0,198,167,0.15); color:#00c6a7; }
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<style>
+  .CodeMirror{height:420px;border-radius:8px;border:1px solid var(--card-border);font-family:var(--font-mono);font-size:0.78rem}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2">
+      <div class="col-sm-6"><h1><i class="fas fa-flask mr-2" style="color:#a78bfa"></i>Evaluación de Métricas</h1></div>
+      <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Inicio</a></li>
+          <li class="breadcrumb-item active">Evaluación de Métricas</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content"><div class="container-fluid">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for cat,msg in messages %}
+      <div class="alert alert-{{ cat }} alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ msg }}</div>
+    {% endfor %}{% endif %}
+  {% endwith %}
+
+  <div class="alert alert-info" style="border-left:3px solid #58a6ff">
+    <i class="fas fa-info-circle mr-2"></i>
+    Este módulo valida científicamente el módulo de <strong>Detección de Anomalías</strong>: construye un dataset de
+    stored procedures con etiqueta real conocida ("¿contiene anomalías o no?") y ejecuta el mismo motor de IA que usa
+    el módulo de Anomalías para comparar su predicción contra la verdad de referencia, calculando
+    <strong>Accuracy, Precision, Recall y F1-Score</strong>.
+  </div>
+
+  {% if error_msg %}
+  <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-2"></i>No se pudo leer la lista de SPs de la conexión activa: {{ error_msg }}</div>
+  {% endif %}
+
+  <!-- ══ Stats del dataset ══ -->
+  <div class="row mb-4">
+    <div class="col-md-3"><div class="stat-box"><div class="stat-num" style="color:#a78bfa">{{ dataset|length }}</div><div class="stat-lbl">Casos en el dataset</div></div></div>
+    <div class="col-md-3"><div class="stat-box"><div class="stat-num" style="color:#ff6b35">{{ positivos }}</div><div class="stat-lbl">Con anomalía (real)</div></div></div>
+    <div class="col-md-3"><div class="stat-box"><div class="stat-num" style="color:#00c6a7">{{ negativos }}</div><div class="stat-lbl">Sin anomalía (real)</div></div></div>
+    <div class="col-md-3"><div class="stat-box"><div class="stat-num" style="color:#58a6ff">{{ runs|length }}</div><div class="stat-lbl">Corridas de evaluación</div></div></div>
+  </div>
+
+  <!-- ══ Dataset de evaluación ══ -->
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-database mr-2" style="color:#a78bfa"></i>Dataset de Evaluación (ground truth)</span>
+      <button class="btn btn-sm" style="background:rgba(167,139,250,0.15);color:#a78bfa;border:1px solid rgba(167,139,250,0.3);border-radius:6px" onclick="togglePanelAgregar()">
+        <i class="fas fa-plus mr-1"></i>Agregar caso
+      </button>
+    </div>
+
+    <!-- Panel para agregar caso -->
+    <div class="card-body" id="panelAgregar" style="border-bottom:1px solid var(--card-border);background:rgba(167,139,250,0.03)">
+      <div class="row">
+        <div class="col-md-6">
+          <label>Nombre del caso / SP</label>
+          <input type="text" id="fNombre" class="form-control mb-2" placeholder="ej: sp_actualizar_saldo">
+
+          <label>Motor</label>
+          <select id="fMotor" class="custom-select mb-2">
+            <option {% if active_connection and active_connection.motor=='SQL Server' %}selected{% endif %}>SQL Server</option>
+            <option {% if active_connection and active_connection.motor=='MySQL' %}selected{% endif %}>MySQL</option>
+            <option {% if active_connection and active_connection.motor=='PostgreSQL' %}selected{% endif %}>PostgreSQL</option>
+            <option>MariaDB</option>
+          </select>
+
+          {% if stored_procedures %}
+          <label>O importar código desde un SP con Detección de Anomalías ya ejecutada</label>
+          <div class="d-flex mb-2" style="gap:8px">
+            <select id="fImportSP" class="custom-select">
+              <option value="">— Selecciona un SP —</option>
+              {% for sp in stored_procedures %}
+              <option value="{{ sp.nombre }}">{{ sp.nombre }} — {{ sp.nivel_riesgo or 'SIN RIESGO' }} ({{ sp.num_anomalias }} anomalía{{ 's' if sp.num_anomalias != 1 else '' }}, {{ sp.fecha }})</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-primary" style="white-space:nowrap" onclick="importarCodigoSP()"><i class="fas fa-download mr-1"></i>Cargar</button>
+          </div>
+          <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">
+            <i class="fas fa-info-circle mr-1"></i>Solo aparecen los SP a los que ya les ejecutaste "Detección de Anomalías", para asegurar consistencia entre el análisis previo y la etiqueta real que vas a asignar aquí.
+          </div>
+          {% elif active_connection %}
+          <div class="alert alert-warning" style="font-size:0.78rem;padding:10px 14px">
+            <i class="fas fa-exclamation-triangle mr-1"></i>Aún no has ejecutado <strong>Detección de Anomalías</strong> sobre ningún SP de esta conexión. Ve al módulo de Anomalías, analiza al menos un SP, y luego vuelve aquí para poder importarlo.
+          </div>
+          {% endif %}
+
+          <label>Etiqueta real (ground-truth) <span style="color:#f85149">*</span></label>
+          <div class="d-flex mb-1" style="gap:8px" id="toggleEtiqueta">
+            <button type="button" class="btn-etiqueta" data-valor="si" onclick="seleccionarEtiqueta('si')">
+              <i class="fas fa-exclamation-triangle mr-1"></i> SÍ tiene anomalía real
+            </button>
+            <button type="button" class="btn-etiqueta" data-valor="no" onclick="seleccionarEtiqueta('no')">
+              <i class="fas fa-check-circle mr-1"></i> NO tiene anomalía (limpio)
+            </button>
+          </div>
+          <div id="etiquetaAviso" style="font-size:0.72rem;color:#ff6b35;margin-bottom:10px">
+            <i class="fas fa-arrow-up mr-1"></i>Debes elegir una opción antes de guardar. No hay valor por defecto.
+          </div>
+
+          <label>¿Categoría esperada de la anomalía? (opcional)</label>
+          <select id="fCategoria" class="custom-select mb-2">
+            <option value="">— No aplica / Sin anomalía —</option>
+            <option value="SEGURIDAD">SEGURIDAD</option>
+            <option value="RENDIMIENTO">RENDIMIENTO</option>
+            <option value="LOGICA">LOGICA</option>
+            <option value="BUENAS_PRACTICAS">BUENAS_PRACTICAS</option>
+          </select>
+
+          <label>Notas (justificación de la etiqueta)</label>
+          <textarea id="fNotas" class="form-control mb-2" rows="2" placeholder="ej: Concatena texto de usuario en el WHERE -> SQL injection"></textarea>
+        </div>
+        <div class="col-md-6">
+          <label>Código SQL del stored procedure</label>
+          <textarea id="fCodigo" class="form-control" rows="14" style="font-family:var(--font-mono);font-size:0.78rem" placeholder="-- Pega aquí el código del SP, o usa 'Cargar' para importarlo"></textarea>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end" style="gap:8px;margin-top:8px">
+        <button class="btn btn-sm btn-modal-cancel" style="border-radius:8px;padding:8px 16px" onclick="togglePanelAgregar()">Cancelar</button>
+        <button class="btn btn-sm" style="background:var(--brand-primary);color:#0d1117;font-weight:700;border-radius:8px;padding:8px 20px" onclick="guardarCaso()">
+          <i class="fas fa-save mr-1"></i>Guardar caso en el dataset
+        </button>
+      </div>
+    </div>
+
+    <div class="card-body p-0">
+      {% if not dataset %}
+      <div style="text-align:center;padding:50px 20px;color:var(--text-muted)">
+        <i class="fas fa-flask" style="font-size:2.5rem;opacity:0.2;display:block;margin-bottom:14px"></i>
+        <h5 style="color:var(--text-primary)">Aún no hay casos en el dataset</h5>
+        <p style="font-size:0.875rem">Agrega al menos 2 casos (uno con anomalía real y otro sin ella) para poder ejecutar la evaluación.</p>
+      </div>
+      {% else %}
+      <div style="max-height:420px;overflow-y:auto">
+      <table class="dataset-table" style="width:100%">
+        <thead><tr><th>Caso</th><th>Motor</th><th>Etiqueta real</th><th>Categoría</th><th>Notas</th><th></th></tr></thead>
+        <tbody>
+          {% for c in dataset %}
+          <tr>
+            <td style="font-family:var(--font-mono)">{{ c.nombre }}</td>
+            <td>{{ c.motor }}</td>
+            <td>
+              {% if c.tiene_anomalia_real %}
+                <span class="tag-real tag-si">CON anomalía</span>
+              {% else %}
+                <span class="tag-real tag-no">SIN anomalía</span>
+              {% endif %}
+            </td>
+            <td><span style="color:var(--text-muted);font-size:0.75rem">{{ c.categoria_real or '—' }}</span></td>
+            <td><span style="color:var(--text-muted);font-size:0.75rem">{{ c.notas or '—' }}</span></td>
+            <td style="text-align:right">
+              <button class="btn btn-sm" style="color:#f85149;background:transparent;border:none" onclick="confirmarEliminarCaso({{ c.id }}, '{{ c.nombre|e }}')"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ══ Ejecutar evaluación ══ -->
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-play-circle mr-2" style="color:var(--brand-primary)"></i>Ejecutar Evaluación</span>
+      <button id="btnEjecutar" onclick="ejecutarEvaluacion()" {% if not dataset %}disabled{% endif %}
+              style="background:linear-gradient(135deg,var(--brand-primary),var(--brand-dark));border:none;color:#0d1117;font-weight:700;border-radius:8px;padding:10px 22px">
+        <i class="fas fa-robot mr-2"></i>Ejecutar sobre {{ dataset|length }} caso(s)
+      </button>
+    </div>
+    <div class="card-body">
+      <div id="evalLoading">
+        <div class="ai-spinner"></div>
+        <p style="color:var(--text-muted);font-size:0.85rem">Ejecutando el modelo de IA sobre cada caso del dataset. Esto puede tardar según la cantidad de casos...</p>
+      </div>
+
+      <div id="panelInicialEval" style="text-align:center;padding:30px 20px;color:var(--text-muted)">
+        <i class="fas fa-chart-pie" style="font-size:2.5rem;opacity:0.2;display:block;margin-bottom:14px"></i>
+        <p style="font-size:0.875rem">Presiona "Ejecutar" para correr el modelo sobre el dataset y calcular Accuracy, Precision, Recall y F1.</p>
+      </div>
+
+      <div id="panelResultados">
+        <div id="avisoMetricas" class="alert alert-warning" style="display:none;font-size:0.8rem"></div>
+        <div class="row mb-3">
+          <div class="col-md-3">
+            <div class="metric-card"><div class="metric-val" id="mAccuracy" style="color:#00c6a7">—</div><div class="metric-lbl">Accuracy</div><div class="metric-formula">(TP+TN)/Total</div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="metric-card"><div class="metric-val" id="mPrecision" style="color:#58a6ff">—</div><div class="metric-lbl">Precision</div><div class="metric-formula">TP/(TP+FP)</div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="metric-card"><div class="metric-val" id="mRecall" style="color:#ffa735">—</div><div class="metric-lbl">Recall</div><div class="metric-formula">TP/(TP+FN)</div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="metric-card"><div class="metric-val" id="mF1" style="color:#a78bfa">—</div><div class="metric-lbl">F1-Score</div><div class="metric-formula">2·P·R/(P+R)</div></div>
+          </div>
+        </div>
+
+        <div class="row mb-3">
+          <div class="col-md-5">
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;font-weight:600">Matriz de Confusión</div>
+            <div class="row" style="row-gap:8px">
+              <div class="col-6"><div class="conf-cell conf-tp"><div class="conf-num" id="cTP">—</div><div class="conf-lbl">Verdaderos Positivos (TP)</div></div></div>
+              <div class="col-6"><div class="conf-cell conf-fp"><div class="conf-num" id="cFP">—</div><div class="conf-lbl">Falsos Positivos (FP)</div></div></div>
+              <div class="col-6"><div class="conf-cell conf-fn"><div class="conf-num" id="cFN">—</div><div class="conf-lbl">Falsos Negativos (FN)</div></div></div>
+              <div class="col-6"><div class="conf-cell conf-tn"><div class="conf-num" id="cTN">—</div><div class="conf-lbl">Verdaderos Negativos (TN)</div></div></div>
+            </div>
+          </div>
+          <div class="col-md-7">
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;font-weight:600">Resultado por caso</div>
+            <div id="listaResultados" style="max-height:230px;overflow-y:auto;border:1px solid var(--card-border);border-radius:10px;padding:6px 10px"></div>
+          </div>
+        </div>
+
+        <div class="text-right">
+          <button id="btnExportarEval" onclick="exportarEvalPDF()" style="background:rgba(0,198,167,0.15);border:1px solid rgba(0,198,167,0.3);color:var(--brand-primary);font-weight:600;border-radius:8px;padding:8px 18px">
+            <i class="fas fa-file-pdf mr-2"></i>Exportar PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Historial de evaluaciones ══ -->
+  <div class="card">
+    <div class="card-header"><i class="fas fa-history mr-2" style="color:#58a6ff"></i>Historial de Corridas</div>
+    <div class="card-body p-0">
+      {% if not runs %}
+      <div style="text-align:center;padding:40px 20px;color:var(--text-muted)">
+        <p style="font-size:0.875rem">Todavía no se ha ejecutado ninguna evaluación.</p>
+      </div>
+      {% else %}
+      <table class="dataset-table" style="width:100%">
+        <thead><tr><th>Fecha</th><th>Casos</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th></th></tr></thead>
+        <tbody>
+        {% for r in runs %}
+          <tr>
+            <td>{{ r.fecha }}</td>
+            <td>{{ r.evaluados }}/{{ r.total_casos }} {% if r.errores %}<span style="color:#f85149">({{ r.errores }} err)</span>{% endif %}</td>
+            <td style="color:#00c6a7;font-weight:700">{{ (r.metricas.accuracy*100)|round(1) ~ '%' if r.metricas.accuracy is not none else 'N/A' }}</td>
+            <td>{{ (r.metricas.precision*100)|round(1) ~ '%' if r.metricas.precision is not none else 'N/A' }}</td>
+            <td>{{ (r.metricas.recall*100)|round(1) ~ '%' if r.metricas.recall is not none else 'N/A' }}</td>
+            <td style="color:#a78bfa;font-weight:700">{{ (r.metricas.f1*100)|round(1) ~ '%' if r.metricas.f1 is not none else 'N/A' }}</td>
+            <td style="text-align:right;white-space:nowrap">
+              <a href="/evaluacion/historial/{{ r.id }}" class="btn btn-sm" style="color:#58a6ff"><i class="fas fa-eye"></i></a>
+              <button class="btn btn-sm" style="color:#f85149" onclick="confirmarEliminarRun({{ r.id }})"><i class="fas fa-trash"></i></button>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+
+</div></section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script>
+let ultimaCorrida = null;
+let etiquetaSeleccionada = null; // 'si' | 'no' | null (obligatorio elegir antes de guardar)
+let cmCodigo = null; // instancia de CodeMirror con resaltado de sintaxis SQL
+
+function initCodeMirror() {
+  if (cmCodigo) return;
+  cmCodigo = CodeMirror.fromTextArea(document.getElementById('fCodigo'), {
+    mode: 'text/x-sql',
+    theme: 'dracula',
+    lineNumbers: true,
+    lineWrapping: true,
+    viewportMargin: Infinity
+  });
+}
+
+function togglePanelAgregar() {
+  const p = document.getElementById('panelAgregar');
+  const abrir = (p.style.display === 'none' || !p.style.display);
+  p.style.display = abrir ? 'block' : 'none';
+  if (abrir) {
+    resetFormularioCaso();
+    initCodeMirror();
+    setTimeout(() => cmCodigo.refresh(), 50); // corrige el render cuando el panel estaba oculto
+  }
+}
+
+function resetFormularioCaso() {
+  document.getElementById('fNombre').value = '';
+  if (cmCodigo) cmCodigo.setValue(''); else document.getElementById('fCodigo').value = '';
+  document.getElementById('fCategoria').value = '';
+  document.getElementById('fNotas').value = '';
+  etiquetaSeleccionada = null;
+  document.querySelectorAll('.btn-etiqueta').forEach(b => b.classList.remove('activo-si', 'activo-no'));
+  document.getElementById('etiquetaAviso').style.display = 'block';
+}
+
+function seleccionarEtiqueta(valor) {
+  etiquetaSeleccionada = valor;
+  document.querySelectorAll('.btn-etiqueta').forEach(b => b.classList.remove('activo-si', 'activo-no'));
+  const btn = document.querySelector(`.btn-etiqueta[data-valor="${valor}"]`);
+  btn.classList.add(valor === 'si' ? 'activo-si' : 'activo-no');
+  document.getElementById('etiquetaAviso').style.display = 'none';
+}
+
+function importarCodigoSP() {
+  const nombre = document.getElementById('fImportSP').value;
+  if (!nombre) return;
+  fetch('/evaluacion/dataset/get_sp', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ nombre })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { alert('Error: ' + data.error); return; }
+    document.getElementById('fNombre').value = data.nombre;
+    initCodeMirror();
+    cmCodigo.setValue(data.codigo || '');
+    if (data.motor) document.getElementById('fMotor').value = data.motor;
+  })
+  .catch(e => alert('Error al importar: ' + e.message));
+}
+
+function guardarCaso() {
+  if (etiquetaSeleccionada === null) {
+    alert('Debes elegir si el caso SÍ o NO tiene una anomalía real antes de guardarlo. Esta etiqueta es obligatoria: es la base de la evaluación.');
+    document.getElementById('etiquetaAviso').style.display = 'block';
+    return;
+  }
+  const payload = {
+    nombre: document.getElementById('fNombre').value.trim(),
+    motor: document.getElementById('fMotor').value,
+    codigo: (cmCodigo ? cmCodigo.getValue() : document.getElementById('fCodigo').value).trim(),
+    tiene_anomalia_real: (etiquetaSeleccionada === 'si'),
+    categoria_real: document.getElementById('fCategoria').value,
+    notas: document.getElementById('fNotas').value.trim()
+  };
+  if (!payload.nombre || !payload.codigo) {
+    alert('El nombre del caso y el código SQL son obligatorios.');
+    return;
+  }
+  fetch('/evaluacion/dataset/agregar', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { alert('Error: ' + data.error); return; }
+    location.reload();
+  })
+  .catch(e => alert('Error al guardar: ' + e.message));
+}
+
+function confirmarEliminarCaso(id, nombre) {
+  mostrarModal({
+    titulo: 'Eliminar caso',
+    mensaje: `¿Eliminar "${nombre}" del dataset de evaluación? Esta acción no se puede deshacer.`,
+    tipo: 'danger',
+    btnTexto: 'Eliminar',
+    callback: () => { window.location.href = '/evaluacion/dataset/eliminar/' + id; }
+  });
+}
+
+function confirmarEliminarRun(id) {
+  mostrarModal({
+    titulo: 'Eliminar corrida',
+    mensaje: '¿Eliminar esta corrida de evaluación del historial?',
+    tipo: 'danger',
+    btnTexto: 'Eliminar',
+    callback: () => { window.location.href = '/evaluacion/historial/eliminar/' + id; }
+  });
+}
+
+function ejecutarEvaluacion() {
+  document.getElementById('panelInicialEval').style.display = 'none';
+  document.getElementById('panelResultados').style.display = 'none';
+  document.getElementById('evalLoading').style.display = 'block';
+  document.getElementById('btnEjecutar').disabled = true;
+
+  fetch('/evaluacion/ejecutar', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('evalLoading').style.display = 'none';
+      document.getElementById('btnEjecutar').disabled = false;
+      if (data.error) {
+        document.getElementById('panelInicialEval').style.display = 'block';
+        alert('Error: ' + data.error);
+        return;
+      }
+      ultimaCorrida = data;
+      renderResultados(data);
+    })
+    .catch(e => {
+      document.getElementById('evalLoading').style.display = 'none';
+      document.getElementById('panelInicialEval').style.display = 'block';
+      document.getElementById('btnEjecutar').disabled = false;
+      alert('Error al ejecutar evaluación: ' + e.message);
+    });
+}
+
+function fmtPct(v) {
+  return (v === null || v === undefined) ? 'N/A' : (Math.round(v * 1000) / 10 + '%');
+}
+
+function renderResultados(data) {
+  const m = data.metricas;
+  document.getElementById('mAccuracy').textContent  = fmtPct(m.accuracy);
+  document.getElementById('mPrecision').textContent = fmtPct(m.precision);
+  document.getElementById('mRecall').textContent    = fmtPct(m.recall);
+  document.getElementById('mF1').textContent        = fmtPct(m.f1);
+
+  document.getElementById('cTP').textContent = data.matriz.tp;
+  document.getElementById('cFP').textContent = data.matriz.fp;
+  document.getElementById('cFN').textContent = data.matriz.fn;
+  document.getElementById('cTN').textContent = data.matriz.tn;
+
+  const lista = document.getElementById('listaResultados');
+  lista.innerHTML = data.resultados.map(r => {
+    const realTag = r.real ? '<span class="tag-real tag-si">Real: SI</span>' : '<span class="tag-real tag-no">Real: NO</span>';
+    let predTag = '<span class="res-badge res-ERROR">ERROR</span>';
+    if (r.resultado !== 'ERROR') {
+      predTag = r.predicho ? '<span class="tag-pred tag-si">Pred: SI</span>' : '<span class="tag-pred tag-no">Pred: NO</span>';
+    }
+    return `<div class="caso-row d-flex justify-content-between align-items-center">
+      <span style="font-family:var(--font-mono)">${r.nombre}</span>
+      <span style="display:flex;gap:6px;align-items:center">${realTag} ${predTag} <span class="res-badge res-${r.resultado}">${r.resultado}</span></span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('panelResultados').style.display = 'block';
+
+  const avisos = [];
+  if (m.recall === null) avisos.push('Recall es N/A porque tu dataset no tiene ningún caso etiquetado como "CON anomalía real" (TP+FN = 0). Agrega al menos un caso positivo para poder calcularlo.');
+  if (m.precision === null) avisos.push('Precision es N/A porque el modelo no predijo ninguna anomalía en ningún caso (TP+FP = 0).');
+  const avisoBox = document.getElementById('avisoMetricas');
+  if (avisos.length) {
+    avisoBox.style.display = 'block';
+    avisoBox.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i>' + avisos.join('<br>');
+  } else {
+    avisoBox.style.display = 'none';
+  }
+}
+
+function exportarEvalPDF() {
+  if (!ultimaCorrida) return;
+  fetch('/evaluacion/exportar/' + ultimaCorrida.id)
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { alert('Error: ' + data.error); return; }
+      const win = window.open('', '_blank');
+      win.document.write(data.html);
+      win.document.close();
+      setTimeout(() => win.print(), 800);
+    })
+    .catch(e => alert('Error al exportar: ' + e.message));
+}
+</script>
+{% endblock %}
